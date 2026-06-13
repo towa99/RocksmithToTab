@@ -5,10 +5,10 @@
     <OutputType>Library</OutputType>
     <RootNamespace>RocksmithToTabLib</RootNamespace>
     <AssemblyName>RocksmithToTabLib</AssemblyName>
-    <!-- Preserve existing AssemblyInfo.cs; SDK auto-generation disabled to avoid duplicate attributes -->
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-    <!-- Allow AssemblyVersion("1.1.*") wildcard in AssemblyInfo.cs until Task 007 removes it -->
-    <Deterministic>false</Deterministic>
+    <Version>1.1.0.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <Copyright>Copyright © Holger Frydrych 2016</Copyright>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
