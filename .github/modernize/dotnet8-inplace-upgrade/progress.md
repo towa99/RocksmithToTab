@@ -23,7 +23,7 @@
 |------|--------|-------|
 | 001 — Pre-migration setup & baseline | ✅ **Completed** | See baseline report below |
 | 002 — Convert RocksmithToTabLib → SDK net8.0 | ✅ **Completed** | Build PASS; RocksmithToolkitLib.dll load FAIL (x86); see below |
-| 003 — Convert RocksmithToTab CLI → SDK net8.0 | ⏳ Pending | |
+| 003 — Convert RocksmithToTab CLI → SDK net8.0 | ✅ **Completed** | Build PASS net8.0; ClickOnce removed; packages.config deleted; PlatformTarget x86 applied |
 | 004 — Convert RocksmithToTabGUI → SDK net8.0-windows | ⏳ Pending | |
 | 005 — Migrate packages.config → PackageReference | ⏳ Pending | |
 | 006 — Consolidate CommandLineParser | ⏳ Pending | |
@@ -141,7 +141,53 @@ Copyright © Holger Frydrych 2016
 
 ## Next Step
 
-**Task 003** — Convert `RocksmithToTab` CLI → SDK-style `net8.0`; packages.config → PackageReference; remove ClickOnce.
+**Task 004** — Convert `RocksmithToTabGUI` → SDK-style `net8.0-windows`; UseWindowsForms; preserve settings/resources/icon.
+
+---
+
+## Task 003 — Detailed Results
+
+### 1. Project File Conversion
+
+**File**: `RocksmithToTab\RocksmithToTab.csproj`  
+**Change**: Complete rewrite from legacy non-SDK format (ToolsVersion="12.0") to SDK-style.
+
+| Property | Before | After |
+|----------|--------|-------|
+| SDK | none (legacy) | `Microsoft.NET.Sdk` |
+| TargetFramework | `v4.8.1` | `net8.0` |
+| OutputType | `Exe` | `Exe` |
+| StartupObject | `RocksmithToTab.Program` | `RocksmithToTab.Program` (preserved) |
+| PlatformTarget | `AnyCPU` | **`x86`** (required for RocksmithToolkitLib.dll) |
+| GenerateAssemblyInfo | (implicit true) | `false` (use existing AssemblyInfo.cs) |
+| Deterministic | `true` (default) | `false` (allows `1.1.*` wildcard until Task 007) |
+| NuGet restore | `packages.config` HintPath | `PackageReference` |
+
+**ClickOnce removed**: `ManifestCertificateThumbprint`, `ManifestKeyFile`, `PublishUrl`, `GenerateManifests`, `SignManifests`, `BootstrapperEnabled`, `Install`, `ApplicationRevision`, `ApplicationVersion`, `UseApplicationTrust`, `PublishWizardCompleted`, `UpdateEnabled`, `UpdateMode`, `MapFileExtensions` — all removed.  
+**BootstrapperPackage items** (3) — all removed.  
+**Dropped** (implicit in SDK-style): `System`, `System.Core`, `System.Xml.Linq`, etc. GAC references.  
+**Dropped**: Explicit `<Compile>` items (SDK auto-globs `*.cs`).  
+**Deleted**: `RocksmithToTab\packages.config`.
+
+### 2. NuGet Dependencies
+
+| Package | Before | After | Notes |
+|---------|--------|-------|-------|
+| CommandLineParser | HintPath → `packages\CommandLineParser.2.9.1\lib\net461\CommandLine.dll` | `PackageReference 2.9.1` | ✅ Replaced |
+
+### 3. Bare DLL References (Retained via HintPath)
+
+| DLL | HintPath | Notes |
+|-----|----------|-------|
+| `RocksmithToolkitLib.dll` | `..\ RocksmithToolkitLib.dll` | x86 assembly; x86 PlatformTarget applied |
+
+### 4. Build Result — net8.0
+
+**Command**: `dotnet build RocksmithToTab\RocksmithToTab.csproj -f net8.0 --nologo`  
+**Result**: ✅ **PASS** — `RocksmithToTab\bin\Debug\net8.0\RocksmithToTab.dll`
+
+**Warnings** (1, non-blocking):
+- `CS0168` at `Program.cs(58)`: variable `e` declared but never used — pre-existing.
 
 ---
 
