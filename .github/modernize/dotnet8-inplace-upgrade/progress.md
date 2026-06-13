@@ -24,7 +24,7 @@
 | 001 — Pre-migration setup & baseline | ✅ **Completed** | See baseline report below |
 | 002 — Convert RocksmithToTabLib → SDK net8.0 | ✅ **Completed** | Build PASS; RocksmithToolkitLib.dll load FAIL (x86); see below |
 | 003 — Convert RocksmithToTab CLI → SDK net8.0 | ✅ **Completed** | Build PASS net8.0; ClickOnce removed; packages.config deleted; PlatformTarget x86 applied |
-| 004 — Convert RocksmithToTabGUI → SDK net8.0-windows | ⏳ Pending | |
+| 004 — Convert RocksmithToTabGUI → SDK net8.0-windows | ✅ **Completed** | Build PASS net8.0-windows; UseWindowsForms; ClickOnce removed; System.Deployment + System.DirectoryServices dropped (unused); PlatformTarget x86 applied; settings/resources/icon wired |
 | 005 — Migrate packages.config → PackageReference | ⏳ Pending | |
 | 006 — Consolidate CommandLineParser | ⏳ Pending | |
 | 007 — Update AssemblyInfo versioning | ⏳ Pending | |
@@ -141,7 +141,61 @@ Copyright © Holger Frydrych 2016
 
 ## Next Step
 
-**Task 004** — Convert `RocksmithToTabGUI` → SDK-style `net8.0-windows`; UseWindowsForms; preserve settings/resources/icon.
+**Task 005** — Complete migration of all remaining `packages.config` usage to `PackageReference`; remove `packages/repositories.config`.
+
+---
+
+## Task 004 — Detailed Results
+
+### 1. Project File Conversion
+
+**File**: `RocksmithToTabGUI\RocksmithToTabGUI.csproj`  
+**Change**: Complete rewrite from legacy non-SDK format (ToolsVersion="12.0") to SDK-style.
+
+| Property | Before | After |
+|----------|--------|-------|
+| SDK | none (legacy) | `Microsoft.NET.Sdk` |
+| TargetFramework | `v4.8.1` | `net8.0-windows` |
+| OutputType | `WinExe` | `WinExe` |
+| UseWindowsForms | (implicit via WinForms references) | `true` |
+| StartupObject | `RocksmithToTabGUI.Program` | `RocksmithToTabGUI.Program` (preserved) |
+| ApplicationIcon | `logo.ico` | `logo.ico` (preserved) |
+| PlatformTarget | `AnyCPU` | **`x86`** (required for RocksmithToolkitLib.dll) |
+| GenerateAssemblyInfo | (implicit true) | `false` (use existing AssemblyInfo.cs) |
+| Deterministic | `true` (default) | `false` (allows `1.1.*` wildcard until Task 007) |
+| NuGet restore | HintPath (packages folder) | `PackageReference` |
+
+**ClickOnce removed**: `ManifestCertificateThumbprint`, `ManifestKeyFile`, `PublishUrl`, `GenerateManifests`, `SignManifests`, `BootstrapperEnabled`, `Install`, `ApplicationRevision`, `ApplicationVersion`, `UseApplicationTrust`, `PublishWizardCompleted`, `UpdateEnabled`, `UpdateMode`, `MapFileExtensions`, `BootstrapperPackage` items (4) — all removed.  
+**Dropped** (implicit in SDK-style): `System`, `System.Core`, `System.Drawing`, `System.Windows.Forms`, `System.Xml`, `System.Data`, etc. GAC references.  
+**Dropped**: Explicit `<Compile>` items (SDK auto-globs `*.cs`).
+
+### 2. Reference Decisions
+
+| Reference | Decision | Reason |
+|-----------|----------|--------|
+| `System.Deployment` | **Dropped** | ClickOnce API unavailable on .NET 8; no `ApplicationDeployment` usage found in any source file |
+| `System.DirectoryServices` | **Dropped** | Referenced only in legacy csproj; grep confirmed no usage in any `.cs` source file |
+| `CommandLine` (HintPath) | **Replaced → `PackageReference CommandLineParser 2.9.1`** | Migrated from HintPath to NuGet |
+
+### 3. WinForms Designer / Settings / Resources Wiring
+
+| Item | Wiring |
+|------|--------|
+| `Properties\Settings.settings` | `<None Update>` with `SettingsSingleFileGenerator` / `LastGenOutput=Settings.Designer.cs` |
+| `Properties\Resources.resx` | `<EmbeddedResource Update>` with `ResXFileCodeGenerator` / `SubType=Designer` |
+| `CallProgram.resx` | `<EmbeddedResource Update>` with `DependentUpon=CallProgram.cs` |
+| `MainWindow.resx` | `<EmbeddedResource Update>` with `DependentUpon=MainWindow.cs` |
+| `Settings.Designer.cs` / `Resources.Designer.cs` | Auto-globbed as `Compile` by SDK |
+
+All 5 user-scoped settings (`RocksmithFolder`, `OutputFolder`, `FileNameTemplate`, `OutputFormat`, `IncrementalGeneration`) preserved unchanged in `Settings.settings` and `Settings.Designer.cs`.
+
+### 4. Build Result — net8.0-windows
+
+**Command**: `dotnet build RocksmithToTabGUI\RocksmithToTabGUI.csproj -f net8.0-windows -c Debug --nologo`  
+**Result**: ✅ **PASS** — `RocksmithToTabGUI\bin\Debug\net8.0-windows\RocksmithToTabGUI.dll`
+
+**Warnings** (59, all non-blocking `CA1416` platform-compatibility informational warnings):  
+All warnings are expected: the code uses Windows-only WinForms and Registry APIs without `[SupportedOSPlatform]` attributes. Since the project targets `net8.0-windows`, these are benign and do not affect functionality. No suppression needed at this stage.
 
 ---
 
