@@ -70,7 +70,7 @@ These warnings pre-exist on .NET Framework 4.8.1 and are **expected to carry for
 
 **Help output** (`--help`):
 ```
-Copyright © Holger Frydrych 2016
+Copyright © Holger Frydrych 2016,  Tobias Wahl 2024 / 2026
   -l, --list           List songs contained in the archive. No conversions are performed.
   -s, --songs          Comma-separated list of tracks to include. (default: all)
   -a, --arr            Comma-separated list of arrangements to include. (default: all)

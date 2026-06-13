@@ -1,21 +1,24 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <RootNamespace>RocksmithToTabGUI</RootNamespace>
     <AssemblyName>RocksmithToTabGUI</AssemblyName>
     <ApplicationIcon>logo.ico</ApplicationIcon>
-    <!-- x86 required: RocksmithToolkitLib.dll is a 32-bit x86 managed assembly (Task 002 blocker) -->
-    <PlatformTarget>x86</PlatformTarget>
+    <!-- x86 required on Windows: RocksmithToolkitLib.dll is a 32-bit x86 managed assembly -->
     <Version>1.1.0.0</Version>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
-    <Copyright>Copyright © Holger Frydrych 2016</Copyright>
+    <Copyright>Copyright © Holger Frydrych 2016,  Tobias Wahl 2024 / 2026</Copyright>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- Apply PlatformTarget only when building on Windows -->
+  <PropertyGroup Condition="'$(OS)' == 'Windows_NT'">
+    <PlatformTarget>x86</PlatformTarget>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />

@@ -49,7 +49,7 @@ namespace RocksmithToTab
             HelpText help = HelpText.AutoBuild(result, h =>
             {
                 h.Heading = new HeadingInfo("Rocksmith 2014 Tab Converter");
-                h.Copyright = new CopyrightInfo("Holger Frydrych, Tobias Wahl", new int[] { 2014, 2024 });
+                h.Copyright = new CopyrightInfo("Holger Frydrych, Tobias Wahl", new int[] { 2014, 2024, 2026 });
                 h.AdditionalNewLineAfterOption = true;
                 h.AddDashesToOption = true;
                 return h;
