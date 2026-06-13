@@ -1,6 +1,6 @@
 # Migration Progress: Upgrade RocksmithToTab to .NET 8 (In-Place)
 
-**Session**: Task 002 — Convert RocksmithToTabLib → SDK net8.0  
+**Session**: Task 009 — Final test & validation (sign-off)  
 **Branch**: `modernize/dotnet-20260613120714`  
 **Date**: 2026-06-13  
 
@@ -28,8 +28,8 @@
 | 005 — Migrate packages.config → PackageReference | ✅ **Completed** | No packages.config remained; deleted packages/ folder (repositories.config + legacy NuGet artifacts); dotnet restore PASS; build PASS |
 | 006 — Consolidate CommandLineParser | ✅ **Completed** | 1.9.71 confirmed unreferenced; all 3 projects on 2.9.1; Directory.Packages.props introduced (CPM); build PASS |
 | 007 — Update AssemblyInfo versioning | ✅ **Completed** | Wildcards removed; version 1.1.0.0 in csproj; GenerateAssemblyInfo enabled; Deterministic workaround removed; build PASS |
-| 008 — Clean App.config / solution | ⏳ Pending | |
-| 009 — Final test & validation | ⏳ Pending | |
+| 008 — Clean App.config / solution | ✅ **Completed** | GUI App.config retained (userSettings); CLI/Lib App.config deleted; stale bin/obj artifacts removed; build PASS |
+| 009 — Final test & validation | ✅ **Completed** | Debug+Release build PASS; bare-DLL load PASS (all 4 x86 DLLs); CLI --help matches baseline; .psarc conversion BLOCKED (no sample file); GUI conversion BLOCKED (manual only); see below |
 
 ---
 
@@ -141,7 +141,161 @@ Copyright © Holger Frydrych 2016
 
 ## Next Step
 
-**Task 005** — Complete migration of all remaining `packages.config` usage to `PackageReference`; remove `packages/repositories.config`.
+**COMPLETE** — All 9 tasks executed. Remaining manual verification steps documented in Task 009 results below.
+
+---
+
+## Task 009 — Detailed Results
+
+**Date**: 2026-06-13  
+**Branch**: `modernize/dotnet-20260613120714`
+
+### Acceptance Criteria Summary
+
+| # | Criterion | Result |
+|---|-----------|--------|
+| (1) | Solution builds clean in Debug and Release with no errors | ✅ **PASS** |
+| (2) | CLI output matches baseline for the sample .psarc | ⚠️ **BLOCKED** — no .psarc file in workspace |
+| (3) | GUI launches, persists settings, converts successfully, shows icon | ⚠️ **BLOCKED** — conversion requires .psarc; GUI launch is manual-only |
+| (4) | No unresolved runtime failure in any bare-DLL dependency | ✅ **PASS** — all 4 bare DLLs load under x86 .NET 8 |
+
+---
+
+### 1. dotnet restore
+
+**Command**: `dotnet restore RocksmithToTab.sln --nologo`  
+**Result**: ✅ **PASS** — `Restore complete (0.9s)`
+
+---
+
+### 2. Debug Build
+
+**Command**: `dotnet build RocksmithToTab.sln -c Debug --nologo`  
+**Result**: ✅ **PASS** — `Build succeeded with 3 warning(s) in 6.7s`
+
+| Project | Output | Warnings |
+|---------|--------|----------|
+| RocksmithToTabLib (net8.0) | `bin\Debug\net8.0\RocksmithToTabLib.dll` | 2 × `SYSLIB0021` (`MD5CryptoServiceProvider` obsolete in `PSARC.cs`) — pre-existing, non-blocking |
+| RocksmithToTab (net8.0) | `bin\Debug\net8.0\RocksmithToTab.dll` | 1 × `CS0168` (`e` declared but never used in `Program.cs:58`) — pre-existing |
+| RocksmithToTabGUI (net8.0-windows) | `bin\Debug\net8.0-windows\RocksmithToTabGUI.dll` | 0 |
+
+All 3 warnings are pre-existing; 0 errors.
+
+---
+
+### 3. Release Build
+
+**Command**: `dotnet build RocksmithToTab.sln -c Release --nologo`  
+**Result**: ✅ **PASS** — `Build succeeded with 3 warning(s) in 4.6s`
+
+Same 3 warnings as Debug; 0 errors.
+
+| Project | Output |
+|---------|--------|
+| RocksmithToTabLib | `bin\Release\net8.0\RocksmithToTabLib.dll` |
+| RocksmithToTab | `bin\Release\net8.0\RocksmithToTab.dll` |
+| RocksmithToTabGUI | `bin\Release\net8.0-windows\RocksmithToTabGUI.dll` |
+
+---
+
+### 4. CLI Runtime Smoke Test
+
+**Criterion (2)**: No .psarc file found in workspace — conversion path BLOCKED/deferred.
+
+**What WAS validated:**
+
+| Test | Result |
+|------|--------|
+| CLI exe exists and runs under .NET 8 | ✅ PASS |
+| CLI PE machine type | ✅ `0x014C` (x86) — PlatformTarget=x86 confirmed |
+| `--version` output | ✅ `RocksmithToTab 1.1.0.0+2d6228d56a414e22306224057f144e9e6795f4d7` (AssemblyVersion 1.1.0.0 as set in Task 007) |
+| `--help` output | ✅ Matches Task 001 baseline exactly (same 14-option listing, same copyright line) |
+| Pre-existing NullRef at `Program.cs:19-20` | ✅ Confirmed present (pre-existing defect, not introduced by migration) |
+
+**Version note**: Old version `1.1.9660.21090` was the .NET Framework wildcard-derived assembly version. New `1.1.0.0` is the explicit version set in Task 007 (wildcard removal). This is expected and correct.
+
+**Remaining manual step**: Supply a sample `.psarc` and run:
+```
+RocksmithToTab\bin\Release\net8.0\RocksmithToTab.exe <path_to_song.psarc> -o output_dir
+```
+Verify the output `.gp5` file is produced and opens correctly in Guitar Pro.
+
+---
+
+### 5. GUI Artifact Verification
+
+**Criterion (3)**: Full GUI launch, settings persistence, and conversion require manual interaction; conversion requires a .psarc file (BLOCKED).
+
+**What WAS validated:**
+
+| Item | Result |
+|------|--------|
+| GUI Debug exe exists | ✅ `bin\Debug\net8.0-windows\RocksmithToTabGUI.exe` (221,184 bytes) |
+| GUI Release exe exists | ✅ `bin\Release\net8.0-windows\RocksmithToTabGUI.exe` (221,184 bytes) |
+| GUI PE machine type | ✅ `0x014C` (x86) — PlatformTarget=x86 confirmed |
+| `logo.ico` source present | ✅ `RocksmithToTabGUI\logo.ico` (99,678 bytes) |
+| `ApplicationIcon>logo.ico` in csproj | ✅ Confirmed at `RocksmithToTabGUI.csproj:10` |
+| All 5 settings in `Settings.settings` | ✅ RocksmithFolder, OutputFolder, FileNameTemplate, OutputFormat, IncrementalGeneration |
+| All 5 settings in `Settings.Designer.cs` | ✅ Correctly typed (string/int) with `[UserScopedSetting]` and correct defaults |
+| All 5 settings in `App.config` `<userSettings>` | ✅ Section retained from Task 008 |
+| `UseWindowsForms=true` | ✅ Confirmed in csproj |
+| `net8.0-windows` target | ✅ Confirmed in csproj |
+
+**Remaining manual steps**:
+1. Launch `RocksmithToTabGUI\bin\Release\net8.0-windows\RocksmithToTabGUI.exe`
+2. Verify `logo.ico` displays as window/taskbar icon
+3. Enter values for all 5 settings, close and reopen — confirm values persist
+4. (Requires .psarc) Point to a `.psarc` file, click Convert, confirm successful output
+
+---
+
+### 6. Bare-DLL Runtime Validation (Criterion 4)
+
+**Method**: Minimal x86 .NET 8 probe program compiled with `PlatformTarget=x86` and `TargetFramework=net8.0`; each DLL loaded via `System.Reflection.Assembly.LoadFile()`.
+
+**Earlier failure (Task 002)**: `FileLoadException` on `RocksmithToolkitLib.dll` — caused by 64-bit (AnyCPU) host process trying to load an x86-compiled managed assembly. Root cause: `ProcessorArchitecture=X86` in the DLL is incompatible with a 64-bit process.  
+**Remediation applied (Tasks 003/004)**: `<PlatformTarget>x86</PlatformTarget>` added to both `RocksmithToTab.csproj` and `RocksmithToTabGUI.csproj`, forcing the host process to run as 32-bit x86 on .NET 8.
+
+**x86 Architecture Verification:**
+
+| Binary | PE Machine | Arch |
+|--------|-----------|------|
+| `RocksmithToTab.exe` (CLI Debug) | `0x014C` | ✅ x86 |
+| `RocksmithToTabGUI.exe` (GUI Debug) | `0x014C` | ✅ x86 |
+| `RocksmithToolkitLib.dll` | `0x014C` | ✅ x86 |
+| `X360.dll` | `0x014C` | ✅ x86 |
+| `zlib.net.dll` | `0x014C` | ✅ x86 |
+| `MiscUtil.dll` | `0x014C` | ✅ x86 |
+
+**Bare-DLL Load Results (x86 .NET 8 process):**
+
+| DLL | Version | Result |
+|-----|---------|--------|
+| `RocksmithToolkitLib.dll` | `2.6.1.0` | ✅ **PASS** — loaded successfully |
+| `X360.dll` | `1.0.0.41` | ✅ **PASS** — loaded successfully |
+| `zlib.net.dll` | `1.0.3.0` | ✅ **PASS** — loaded successfully |
+| `MiscUtil.dll` | `1.0.0.0` | ✅ **PASS** — loaded successfully |
+
+**Conclusion**: The `<PlatformTarget>x86</PlatformTarget>` remediation fully resolves the Task 002 x86 `FileLoadException`. All four bare DLLs load without error in an x86 .NET 8 process. Criterion (4): ✅ **PASS — no unresolved runtime failure**.
+
+---
+
+### 7. Deployed DLL Inventory (Debug)
+
+| DLL | Size (bytes) | Source |
+|-----|-------------|--------|
+| `CommandLine.dll` | 225,280 | NuGet CommandLineParser 2.9.1 |
+| `MiscUtil.dll` | 172,032 | Bare DLL (x86) |
+| `Newtonsoft.Json.dll` | 712,464 | NuGet 13.0.3 |
+| `RocksmithToolkitLib.dll` | 1,974,784 | Bare DLL (x86) |
+| `RocksmithToTab.dll` | 19,968 | CLI output |
+| `RocksmithToTabLib.dll` | 79,872 | Library output |
+| `X360.dll` | 250,880 | Bare DLL (x86) |
+| `zlib.net.dll` | 69,632 | Bare DLL (x86) |
+
+---
+
+## Previous Next Step
 
 ---
 
