@@ -1,109 +1,141 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 
-namespace RocksmithToTabGUI
+namespace RocksmithToTabGUI;
+
+public partial class MainWindow : Window
 {
-    public partial class MainWindow : Form
+    private TextBox rocksmithFolder;
+    private TextBox outputFolder;
+    private ComboBox outputFormat;
+    private TextBox fileNameTemplate;
+    private ComboBox incrementalGeneration;
+
+    public MainWindow()
     {
-        public MainWindow()
-        {
-            InitializeComponent();
-        }
+        InitializeComponent();
 
-        private void MainWindow_Load(object sender, EventArgs e)
-        {
-            // Restore values from stored app settings
-            var settings = RocksmithToTabGUI.Properties.Settings.Default;
-            OutputFormat.SelectedIndex = settings.OutputFormat;
-            IncrementalGeneration.SelectedIndex = settings.IncrementalGeneration;
-            // Note: the text fields are automatically bound to the app settings
+        rocksmithFolder = this.FindControl<TextBox>("RocksmithFolder");
+        outputFolder = this.FindControl<TextBox>("OutputFolder");
+        outputFormat = this.FindControl<ComboBox>("OutputFormat");
+        fileNameTemplate = this.FindControl<TextBox>("FileNameTemplate");
+        incrementalGeneration = this.FindControl<ComboBox>("IncrementalGeneration");
 
-            if (String.IsNullOrEmpty(RocksmithFolder.Text))
+        Opened += MainWindow_Opened;
+        Closing += MainWindow_Closing;
+    }
+
+    private void InitializeComponent()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    private async void MainWindow_Opened(object sender, EventArgs e)
+    {
+        var settings = Properties.Settings.Default;
+
+        rocksmithFolder.Text = settings.RocksmithFolder;
+        outputFolder.Text = settings.OutputFolder;
+        fileNameTemplate.Text = settings.FileNameTemplate;
+        outputFormat.SelectedIndex = Math.Clamp(settings.OutputFormat, 0, 2);
+        incrementalGeneration.SelectedIndex = Math.Clamp(settings.IncrementalGeneration, 0, 1);
+
+        if (string.IsNullOrWhiteSpace(rocksmithFolder.Text))
+        {
+            var rocksmithPath = RocksmithLocator.Rocksmith2014Folder();
+            if (!string.IsNullOrWhiteSpace(rocksmithPath))
             {
-                // Try to determine the Rocksmith installation directory automatically
-                string rocksmithPath = RocksmithLocator.Rocksmith2014Folder();
-                if (rocksmithPath != null)
-                    RocksmithFolder.Text = rocksmithPath;
-                else
-                    MessageBox.Show("I could not determine your Rocksmith 2014 installation directory. Please enter the location manually.", "Rocksmith 2014 not found");
+                rocksmithFolder.Text = rocksmithPath;
             }
-
-            if (String.IsNullOrEmpty(OutputFolder.Text))
+            else
             {
-                // Set a default output location in the user's my documents folder
-                string myDocuments = System.Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-                string outputPath = System.IO.Path.Combine(myDocuments, "RocksmithTabs");
-                OutputFolder.Text = outputPath;
-            }
-        }
-
-        private void MainWindow_FormClosed(object sender, FormClosedEventArgs e)
-        {
-            // Save current settings in user config file for next start
-            var settings = RocksmithToTabGUI.Properties.Settings.Default;
-            settings.OutputFormat = OutputFormat.SelectedIndex;
-            settings.IncrementalGeneration = IncrementalGeneration.SelectedIndex;
-            // Note: the text fields are automatically bound to the app settings
-
-            settings.Save();
-        }
-
-        private void RocksmithFolderSelect_Click(object sender, EventArgs e)
-        {
-            // let the user manually select the Rocksmith folder, if it wasn't found by default
-            using (var dialog = new FolderBrowserDialog())
-            {
-                dialog.Description = "Select the folder where Rocksmith 2014 is installed";
-                dialog.ShowNewFolderButton = false;
-                dialog.RootFolder = Environment.SpecialFolder.MyComputer;
-                if (dialog.ShowDialog() == DialogResult.OK)
-                    RocksmithFolder.Text = dialog.SelectedPath;
+                await DialogHelper.ShowMessageAsync(
+                    this,
+                    "Rocksmith 2014 not found",
+                    "I could not determine your Rocksmith 2014 installation directory. Please enter the location manually.");
             }
         }
 
-        private void OutputFolderSelect_Click(object sender, EventArgs e)
+        if (string.IsNullOrWhiteSpace(outputFolder.Text))
         {
-            // let the user select the output folder
-            using (var dialog = new FolderBrowserDialog())
-            {
-                dialog.Description = "Select the folder where the generated tabs should be saved";
-                dialog.ShowNewFolderButton = true;
-                dialog.RootFolder = Environment.SpecialFolder.MyDocuments;
-                if (dialog.ShowDialog() == DialogResult.OK)
-                    OutputFolder.Text = dialog.SelectedPath;
-            }
+            var myDocuments = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            outputFolder.Text = Path.Combine(myDocuments, "RocksmithTabs");
+        }
+    }
 
+    private void MainWindow_Closing(object sender, WindowClosingEventArgs e)
+    {
+        var settings = Properties.Settings.Default;
+
+        settings.RocksmithFolder = rocksmithFolder.Text ?? string.Empty;
+        settings.OutputFolder = outputFolder.Text ?? string.Empty;
+        settings.FileNameTemplate = fileNameTemplate.Text ?? "{artist} - {title}";
+        settings.OutputFormat = Math.Max(outputFormat.SelectedIndex, 0);
+        settings.IncrementalGeneration = Math.Max(incrementalGeneration.SelectedIndex, 0);
+        settings.Save();
+    }
+
+    private async void RocksmithFolderSelect_Click(object sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Select the folder where Rocksmith 2014 is installed",
+            AllowMultiple = false
+        });
+
+        var selected = folders.FirstOrDefault();
+        if (selected != null)
+        {
+            rocksmithFolder.Text = selected.TryGetLocalPath() ?? selected.Path.LocalPath;
+        }
+    }
+
+    private async void OutputFolderSelect_Click(object sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Select the folder where the generated tabs should be saved",
+            AllowMultiple = false
+        });
+
+        var selected = folders.FirstOrDefault();
+        if (selected != null)
+        {
+            outputFolder.Text = selected.TryGetLocalPath() ?? selected.Path.LocalPath;
+        }
+    }
+
+    private async void CreateTabs_Click(object sender, RoutedEventArgs e)
+    {
+        var songsPsarc = Path.Combine(rocksmithFolder.Text ?? string.Empty, "songs.psarc");
+        if (!File.Exists(songsPsarc))
+        {
+            await DialogHelper.ShowMessageAsync(
+                this,
+                "Rocksmith 2014 path invalid",
+                "Could not find songs.psarc file in the Rocksmith folder. Are you sure you provided the correct path to your Rocksmith 2014 installation directory?");
+            return;
         }
 
-        private void CreateTabs_Click(object sender, EventArgs e)
+        var fileFormats = new[] { "gp5", "gpx", "gpif" };
+        var selectedFormatIndex = Math.Clamp(outputFormat.SelectedIndex, 0, fileFormats.Length - 1);
+
+        var callProgram = new CallProgramWindow
         {
-            // sanity check: test if given Rocksmith folder is legit
-            string songsPsarc = Path.Combine(RocksmithFolder.Text, "songs.psarc");
-            if (!File.Exists(songsPsarc))
-            {
-                MessageBox.Show("Could not find songs.psarc file in the Rocksmith folder. Are you sure you provided the correct path to your Rocksmith 2014 installation directory?", "Rocksmith 2014 path invalid");
-                return;
-            }
+            RocksmithPath = rocksmithFolder.Text ?? string.Empty,
+            OutputPath = outputFolder.Text ?? string.Empty,
+            FileNameTemplate = fileNameTemplate.Text ?? "{artist} - {title}",
+            FileFormat = fileFormats[selectedFormatIndex],
+            OnlyNewFiles = incrementalGeneration.SelectedIndex == 1
+        };
 
-            string[] fileFormats = new string[] { "gp5", "gpx", "gpif" };
-            using (var callProgram = new CallProgram())
-            {
-                callProgram.RocksmithPath = RocksmithFolder.Text;
-                callProgram.OutputPath = OutputFolder.Text;
-                callProgram.FileNameTemplate = FileNameTemplate.Text;
-                callProgram.FileFormat = fileFormats[OutputFormat.SelectedIndex];
-                callProgram.OnlyNewFiles = (IncrementalGeneration.SelectedIndex == 1);
-
-                callProgram.ShowDialog();
-            }
-        }
+        await callProgram.ShowDialog(this);
     }
 }

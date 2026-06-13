@@ -1,159 +1,186 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Windows.Forms;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 
-namespace RocksmithToTabGUI
+namespace RocksmithToTabGUI;
+
+public partial class CallProgramWindow : Window
 {
-    public partial class CallProgram : Form
+    public string RocksmithPath { get; set; } = string.Empty;
+    public string OutputPath { get; set; } = string.Empty;
+    public string FileNameTemplate { get; set; } = string.Empty;
+    public string FileFormat { get; set; } = "gp5";
+    public bool OnlyNewFiles { get; set; }
+
+    private ProgressBar totalProgress;
+    private ProgressBar fileProgress;
+    private TextBlock currentFileLabel;
+    private Button cancelProcess;
+    private TextBox consoleOutput;
+    private Process process;
+
+    public CallProgramWindow()
     {
-        public string RocksmithPath { get; set; }
-        public string OutputPath { get; set; }
-        public string FileNameTemplate { get; set; }
-        public string FileFormat { get; set; }
-        public bool OnlyNewFiles { get; set; }
+        InitializeComponent();
 
-        private Process process = null;
-        private delegate void AddOutputDelegate(string output);
-        private AddOutputDelegate addOutputDelegate;
+        totalProgress = this.FindControl<ProgressBar>("TotalProgress");
+        fileProgress = this.FindControl<ProgressBar>("FileProgress");
+        currentFileLabel = this.FindControl<TextBlock>("CurrentFileLabel");
+        cancelProcess = this.FindControl<Button>("CancelProcess");
+        consoleOutput = this.FindControl<TextBox>("ConsoleOutput");
 
-        public CallProgram()
+        Opened += OnOpened;
+        Closing += OnClosing;
+    }
+
+    private void InitializeComponent()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    private void OnOpened(object sender, EventArgs e)
+    {
+        StartProcess();
+    }
+
+    private void OnClosing(object sender, WindowClosingEventArgs e)
+    {
+        if (process != null)
         {
-            InitializeComponent();
-            addOutputDelegate = new AddOutputDelegate(AddOutput);
-        }
-
-
-        protected override void OnClosed(EventArgs e)
-        {
-            if (process != null)
-            {
-                // if the RocksmithToTab process is still running, kill it
-                if (!process.HasExited)
-                    process.Kill();
-                process.Dispose();
-                process = null;
-            }
-
-            base.OnClosed(e);
-        }
-
-
-        protected override void OnShown(EventArgs e)
-        {
-            StartProcess();
-            base.OnShown(e);
-        }
-
-
-        private void StartProcess()
-        {
-            // When the dialog is shown, start the RocksmithToTab process and
-            // collect its output.
-
-            // Figure out path to the songs.psarc and the dlc subdirectory
-            var officialSongs = Path.Combine(RocksmithPath, "songs.psarc");
-            var dlcPath = Path.Combine(RocksmithPath, "dlc");
-
-            // construct the argument that will convert all installed songs
-            string programPath = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "RocksmithToTab.exe");
-            string filesToProcess = string.Format("\"{0}\" \"{1}\"", officialSongs, dlcPath);
-            string incremental = (OnlyNewFiles ? "-i" : "");
-
-            process = new Process()
-            {
-                StartInfo = new ProcessStartInfo()
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardError = true,
-                    RedirectStandardOutput = true,
-                    FileName = programPath,
-                    Arguments = string.Format("-f {0} -o \"{1}\" -n \"{2}\" -r {3} {4}", FileFormat, OutputPath, FileNameTemplate, incremental, filesToProcess)
-                }
-            };
-
-            // register required event handlers
-            process.OutputDataReceived += process_OutputDataReceived;
-            process.ErrorDataReceived += process_OutputDataReceived;
-            process.Exited += process_Exited;
-            process.EnableRaisingEvents = true;
-
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-        }
-
-
-        void process_Exited(object sender, EventArgs e)
-        {
-            // Leave open to give chance of seeing output
-            // But inform user that we are done converting
-            this.Invoke((MethodInvoker) delegate 
-            {
-                this.CancelProcess.Text = "Close";
-                this.CurrentFileLabel.Text = "All done :)";
-                this.Text = "Converting tabs... Done.";
-            });
-            // also, let's open the folder where the tabs were stored
-            Process.Start(OutputPath);
-        }
-
-
-        void process_OutputDataReceived(object sender, DataReceivedEventArgs e)
-        {
-            // add the received output from RocksmithToTab to the output textbox.
-            // I'm delegating this to the UI thread, since the event handler will be called
-            // from the background threads handling the output.
             try
             {
-                this.Invoke(addOutputDelegate, e.Data);
+                if (!process.HasExited)
+                {
+                    process.Kill();
+                }
             }
             catch (InvalidOperationException)
             {
-                // happens if the dialog is closed while the process is still running, ignore
+                // Process already exited.
             }
+
+            process.Dispose();
+            process = null;
         }
+    }
 
+    private void StartProcess()
+    {
+        var officialSongs = Path.Combine(RocksmithPath, "songs.psarc");
+        var dlcPath = Path.Combine(RocksmithPath, "dlc");
+        var programPath = Path.Combine(AppContext.BaseDirectory, "RocksmithToTab.exe");
+        var filesToProcess = $"\"{officialSongs}\" \"{dlcPath}\"";
+        var incremental = OnlyNewFiles ? "-i" : string.Empty;
 
-        void AddOutput(string output)
+        process = new Process
         {
-            if (output == null)
-                return;
-
-            ConsoleOutput.AppendText(output);
-            ConsoleOutput.AppendText("\n");
-
-            // see if the line contains a progress report
-            if (output.Length > 0 && (output[0] == '[' || output[0] == '('))
+            StartInfo = new ProcessStartInfo
             {
-                var words = output.Split(' ');
-                var progress = words[0].Substring(1, words[0].Length - 2);
-                var progressParts = progress.Split('/');
-                int progressNom, progressDenom;
-                if (int.TryParse(progressParts[0], out progressNom) && int.TryParse(progressParts[1], out progressDenom))
-                {
-                    if (output[0] == '[')
-                    {
-                        TotalProgress.Maximum = progressDenom;
-                        TotalProgress.Value = progressNom;
-                        // also get the name of the currently processed archive
-                        var name = string.Join(" ", words.Skip(3).Take(words.Length - 4));
-                        CurrentFileLabel.Text = "Converting " + name;
-                    }
-                    else
-                    {
-                        FileProgress.Maximum = progressDenom;
-                        FileProgress.Value = progressNom;
-                    }
-                }
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+                FileName = programPath,
+                Arguments = $"-f {FileFormat} -o \"{OutputPath}\" -n \"{FileNameTemplate}\" -r {incremental} {filesToProcess}"
+            },
+            EnableRaisingEvents = true
+        };
+
+        process.OutputDataReceived += Process_OutputDataReceived;
+        process.ErrorDataReceived += Process_OutputDataReceived;
+        process.Exited += Process_Exited;
+
+        process.Start();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+    }
+
+    private void Process_Exited(object sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            cancelProcess.Content = "Close";
+            currentFileLabel.Text = "All done :)";
+            Title = "Converting tabs... Done.";
+        });
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = OutputPath,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception)
+        {
+            // Ignore folder-open errors.
+        }
+    }
+
+    private void Process_OutputDataReceived(object sender, DataReceivedEventArgs e)
+    {
+        if (e.Data == null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() => AddOutput(e.Data));
+    }
+
+    private void AddOutput(string output)
+    {
+        consoleOutput.Text = (consoleOutput.Text ?? string.Empty) + output + Environment.NewLine;
+        consoleOutput.CaretIndex = consoleOutput.Text?.Length ?? 0;
+
+        if (output.Length == 0 || (output[0] != '[' && output[0] != '('))
+        {
+            return;
+        }
+
+        var words = output.Split(' ');
+        if (words.Length == 0)
+        {
+            return;
+        }
+
+        var progress = words[0].Substring(1, words[0].Length - 2);
+        var progressParts = progress.Split('/');
+        if (progressParts.Length != 2)
+        {
+            return;
+        }
+
+        if (!int.TryParse(progressParts[0], out var progressNom) || !int.TryParse(progressParts[1], out var progressDenom))
+        {
+            return;
+        }
+
+        if (output[0] == '[')
+        {
+            totalProgress.Maximum = progressDenom;
+            totalProgress.Value = progressNom;
+
+            if (words.Length >= 4)
+            {
+                var name = string.Join(" ", words.Skip(3).Take(words.Length - 4));
+                currentFileLabel.Text = "Converting " + name;
             }
         }
+        else
+        {
+            fileProgress.Maximum = progressDenom;
+            fileProgress.Value = progressNom;
+        }
+    }
+
+    private void CancelProcess_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
     }
 }

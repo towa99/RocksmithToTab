@@ -1,4 +1,4 @@
-Copyright (c) 2016, Holger Frydrych
+Copyright © Holger Frydrych 2016,  Tobias Wahl 2024 / 2026
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
