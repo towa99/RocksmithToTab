@@ -3,10 +3,8 @@
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>RocksmithToTabGUI</RootNamespace>
     <AssemblyName>RocksmithToTabGUI</AssemblyName>
-    <StartupObject>RocksmithToTabGUI.Program</StartupObject>
     <ApplicationIcon>logo.ico</ApplicationIcon>
     <!-- x86 required: RocksmithToolkitLib.dll is a 32-bit x86 managed assembly (Task 002 blocker) -->
     <PlatformTarget>x86</PlatformTarget>
@@ -19,7 +17,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommandLineParser" />
+    <PackageReference Include="System.Configuration.ConfigurationManager" />
   </ItemGroup>
 
   <!-- Wire Properties\Settings.settings for Visual Studio SettingsSingleFileGenerator -->
@@ -32,16 +34,6 @@
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
       <SubType>Designer</SubType>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <!-- Wire WinForms designer .resx files to their parent form classes -->
-  <ItemGroup>
-    <EmbeddedResource Update="CallProgram.resx">
-      <DependentUpon>CallProgram.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="MainWindow.resx">
-      <DependentUpon>MainWindow.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
 
