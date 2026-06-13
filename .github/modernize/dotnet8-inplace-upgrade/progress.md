@@ -25,7 +25,7 @@
 | 002 — Convert RocksmithToTabLib → SDK net8.0 | ✅ **Completed** | Build PASS; RocksmithToolkitLib.dll load FAIL (x86); see below |
 | 003 — Convert RocksmithToTab CLI → SDK net8.0 | ✅ **Completed** | Build PASS net8.0; ClickOnce removed; packages.config deleted; PlatformTarget x86 applied |
 | 004 — Convert RocksmithToTabGUI → SDK net8.0-windows | ✅ **Completed** | Build PASS net8.0-windows; UseWindowsForms; ClickOnce removed; System.Deployment + System.DirectoryServices dropped (unused); PlatformTarget x86 applied; settings/resources/icon wired |
-| 005 — Migrate packages.config → PackageReference | ⏳ Pending | |
+| 005 — Migrate packages.config → PackageReference | ✅ **Completed** | No packages.config remained; deleted packages/ folder (repositories.config + legacy NuGet artifacts); dotnet restore PASS; build PASS |
 | 006 — Consolidate CommandLineParser | ⏳ Pending | |
 | 007 — Update AssemblyInfo versioning | ⏳ Pending | |
 | 008 — Clean App.config / solution | ⏳ Pending | |
