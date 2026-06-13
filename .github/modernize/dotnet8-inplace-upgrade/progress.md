@@ -26,7 +26,7 @@
 | 003 — Convert RocksmithToTab CLI → SDK net8.0 | ✅ **Completed** | Build PASS net8.0; ClickOnce removed; packages.config deleted; PlatformTarget x86 applied |
 | 004 — Convert RocksmithToTabGUI → SDK net8.0-windows | ✅ **Completed** | Build PASS net8.0-windows; UseWindowsForms; ClickOnce removed; System.Deployment + System.DirectoryServices dropped (unused); PlatformTarget x86 applied; settings/resources/icon wired |
 | 005 — Migrate packages.config → PackageReference | ✅ **Completed** | No packages.config remained; deleted packages/ folder (repositories.config + legacy NuGet artifacts); dotnet restore PASS; build PASS |
-| 006 — Consolidate CommandLineParser | ⏳ Pending | |
+| 006 — Consolidate CommandLineParser | ✅ **Completed** | 1.9.71 confirmed unreferenced; all 3 projects on 2.9.1; Directory.Packages.props introduced (CPM); build PASS |
 | 007 — Update AssemblyInfo versioning | ⏳ Pending | |
 | 008 — Clean App.config / solution | ⏳ Pending | |
 | 009 — Final test & validation | ⏳ Pending | |
