@@ -1,6 +1,6 @@
 # Migration Progress: Upgrade RocksmithToTab to .NET 8 (In-Place)
 
-**Session**: Task 001 — Pre-migration setup & baseline  
+**Session**: Task 002 — Convert RocksmithToTabLib → SDK net8.0  
 **Branch**: `modernize/dotnet-20260613120714`  
 **Date**: 2026-06-13  
 
@@ -22,7 +22,7 @@
 | Task | Status | Notes |
 |------|--------|-------|
 | 001 — Pre-migration setup & baseline | ✅ **Completed** | See baseline report below |
-| 002 — Convert RocksmithToTabLib → SDK net8.0 | ⏳ Pending | |
+| 002 — Convert RocksmithToTabLib → SDK net8.0 | ✅ **Completed** | Build PASS; RocksmithToolkitLib.dll load FAIL (x86); see below |
 | 003 — Convert RocksmithToTab CLI → SDK net8.0 | ⏳ Pending | |
 | 004 — Convert RocksmithToTabGUI → SDK net8.0-windows | ⏳ Pending | |
 | 005 — Migrate packages.config → PackageReference | ⏳ Pending | |
@@ -141,4 +141,95 @@ Copyright © Holger Frydrych 2016
 
 ## Next Step
 
-**Task 002** — Convert `RocksmithToTabLib` → SDK-style `net8.0`; Newtonsoft.Json 13.x; validate bare DLLs.
+**Task 003** — Convert `RocksmithToTab` CLI → SDK-style `net8.0`; packages.config → PackageReference; remove ClickOnce.
+
+---
+
+## Task 002 — Detailed Results
+
+### 1. Project File Conversion
+
+**File**: `RocksmithToTabLib\RocksmithToTabLib.csproj`  
+**Change**: Complete rewrite from legacy non-SDK format (ToolsVersion="12.0") to SDK-style.
+
+| Property | Before | After |
+|----------|--------|-------|
+| SDK | none (legacy) | `Microsoft.NET.Sdk` |
+| TargetFramework | `v4.8.1` | `net8.0` |
+| OutputType | `Library` | `Library` |
+| GenerateAssemblyInfo | (implicit true) | `false` (use existing AssemblyInfo.cs) |
+| Deterministic | `true` (default) | `false` (allows `1.1.*` wildcard until Task 007) |
+| NuGet restore | `packages.config` HintPath | `PackageReference` |
+
+**Dropped** (implicit in SDK-style): `System`, `System.Core`, `System.Xml.Linq`, `System.Data.DataSetExtensions`, `Microsoft.CSharp`, `System.Data`, `System.Xml` GAC references.  
+**Dropped**: Explicit `<Compile>` items (SDK auto-globs `*.cs`).  
+**Dropped**: `packages.config` reference, `app.config` `<None>` entry.
+
+### 2. NuGet Dependencies
+
+| Package | Before | After | Notes |
+|---------|--------|-------|-------|
+| CommandLineParser | HintPath → `packages\CommandLineParser.2.9.1\lib\net461\CommandLine.dll` | `PackageReference 2.9.1` | ✅ Replaced |
+| Newtonsoft.Json | HintPath → `..\Newtonsoft.Json.dll` (v7 bare DLL) | `PackageReference 13.0.3` | ✅ Replaced; resolves known CVEs |
+
+### 3. Bare DLL References (Retained via HintPath)
+
+| DLL | HintPath | ProcessorArch | Version |
+|-----|----------|--------------|---------|
+| `MiscUtil.dll` | `..\MiscUtil.dll` | MSIL (AnyCPU) | 1.0.0.0 |
+| `RocksmithToolkitLib.dll` | `..\RocksmithToolkitLib.dll` | **X86** | 2.6.1.0 |
+| `X360.dll` | `..\X360.dll` | MSIL (AnyCPU) | 1.0.0.41 |
+| `zlib.net.dll` | `..\zlib.net.dll` | None (AnyCPU) | 1.0.3.0 |
+
+### 4. Build Result — net8.0
+
+**Command**: `dotnet build RocksmithToTabLib\RocksmithToTabLib.csproj -f net8.0 --nologo`  
+**Result**: ✅ **PASS** — `RocksmithToTabLib\bin\Debug\net8.0\RocksmithToTabLib.dll`
+
+**Warnings** (2, non-blocking):
+- `SYSLIB0021` at `PSARC.cs(249)`: `MD5CryptoServiceProvider` is obsolete — use `MD5.Create()` instead (pre-existing pattern; remediation deferred to a separate cleanup task).
+
+**Output DLLs in `bin\Debug\net8.0\`**:
+
+| File | Size |
+|------|------|
+| `RocksmithToTabLib.dll` | 77 KB |
+| `MiscUtil.dll` | 168 KB |
+| `RocksmithToolkitLib.dll` | 1,929 KB |
+| `X360.dll` | 245 KB |
+| `zlib.net.dll` | 68 KB |
+
+### 5. Bare DLL Runtime Load Validation (.NET 8, 64-bit)
+
+**Method**: Minimal .NET 8 console app (`dotnet run`, `Assembly.LoadFrom`) run against repo-root DLLs.
+
+| DLL | Load Result | Detail |
+|-----|-------------|--------|
+| `MiscUtil.dll` | ✅ **LOADED** | `MiscUtil, Version=1.0.0.0, Culture=neutral, PublicKeyToken=d3c42c4bfacf7596` |
+| `RocksmithToolkitLib.dll` | ❌ **FAIL** | `FileLoadException: Could not load file or assembly 'RocksmithToolkitLib, Version=2.6.1.0'` |
+| `X360.dll` | ✅ **LOADED** | `X360, Version=1.0.0.41, Culture=neutral, PublicKeyToken=null` |
+| `zlib.net.dll` | ✅ **LOADED** | `zlib.net, Version=1.0.3.0, Culture=neutral, PublicKeyToken=47d7877cb3620160` |
+
+**Root cause** (`RocksmithToolkitLib.dll`): Assembly is compiled with `ProcessorArchitecture=X86`. A 64-bit .NET 8 process cannot load an x86-targeted managed assembly; the runtime throws `FileLoadException` (wraps `BadImageFormatException`).
+
+### 6. RocksmithToolkitLib Failure — Candidate Remediations (for Task 009)
+
+| Option | Effort | Risk | Notes |
+|--------|--------|------|-------|
+| **A — Force x86 process** (`<PlatformTarget>x86</PlatformTarget>` on all projects) | Low | Low | Entire app runs as 32-bit; allows x86 DLL load. Limits memory; acceptable for desktop tool. |
+| **B — Recompile from source as AnyCPU** | Medium | Medium | Requires RocksmithToolkitLib source (check availability). Produces 64-bit-compatible build. |
+| **C — net8.0-windows + Microsoft.Windows.Compatibility** | Low | Low | Does not resolve x86 mismatch on its own, but may unlock Windows-specific shims if needed alongside Option A. |
+| **D — Find/replace with .NET-compatible fork** | High | High | Community may have a .NET Standard/8 port; significant research required. |
+
+**Recommended for Task 009**: Verify if Option A (`PlatformTarget=x86`) is acceptable for the desktop use case. If yes, apply it as the simplest fix. If 64-bit is required, pursue Option B.
+
+---
+
+## Blockers
+
+| Blocker | Severity | Resolution |
+|---------|----------|------------|
+| `RocksmithToolkitLib.dll` x86 runtime load failure | ⚠️ **High** | Tracked for Task 009 — see remediation options above |
+| No `.psarc` sample file in workspace | ⚠️ Medium | Must be supplied before Task 009 end-to-end CLI validation |
+| Pre-existing `--help`/`--version` NullReferenceException in CLI | ℹ️ Low | Pre-existing bug; not introduced by this migration |
+

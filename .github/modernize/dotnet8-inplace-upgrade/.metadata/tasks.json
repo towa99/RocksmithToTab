@@ -1,0 +1,139 @@
+{
+  "$schema": "../../../../.vscode/extensions/vscjava.migrate-java-to-azure/skills/create-modernization-plan/tasks-schema.json",
+  "description": "Tasks for an in-place upgrade of the RocksmithToTab solution from .NET Framework 4.8.1 to .NET 8 on Windows. Keeps WinForms, converts all projects to SDK-style, and does NOT migrate to Azure.",
+  "tasks": [
+    {
+      "type": "upgrade",
+      "id": "001-setup-baseline-dotnet8",
+      "description": "Pre-migration setup: ensure the .NET 8 SDK is installed, create a git branch and baseline commit, and capture the current build and run behavior as a reference baseline.",
+      "reason": "An in-place framework upgrade is risky; a clean baseline and isolated branch make it possible to compare behavior before/after and roll back safely. Bare .NET Framework DLL dependencies make a captured baseline essential.",
+      "requirements": "Verify the .NET 8 SDK is present on the machine (install if missing). Create a dedicated git branch (e.g. feature/net8-upgrade) and commit the current working tree as the baseline. Build the existing solution with MSBuild/Visual Studio and record success. Run the CLI against a sample .psarc and launch the WinForms GUI; record observed behavior (output files produced, settings persisted, icon shown) as the acceptance baseline for Task 009. Optionally run try-convert on each project as a starting point for the SDK-style conversion, treating its output as a draft to be reviewed.",
+      "dependencies": [],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "002-convert-lib-sdk-net8",
+      "description": "Convert RocksmithToTabLib to an SDK-style project targeting net8.0, modernize its NuGet dependencies, and validate the bare .NET Framework DLL references under the compatibility shim.",
+      "reason": "RocksmithToTabLib is the shared library that both the CLI and GUI depend on, so it must be converted first. It carries the highest-risk dependencies (bare .NET Framework DLLs including RocksmithToolkitLib) that may not load cleanly on .NET 8.",
+      "requirements": "Rewrite RocksmithToTabLib.csproj as SDK-style with TargetFramework net8.0 and OutputType Library. Replace the CommandLineParser HintPath reference with a PackageReference to CommandLineParser 2.9.1. Replace the bare Newtonsoft.Json v7 DLL reference with a PackageReference to Newtonsoft.Json 13.x (also resolves known Newtonsoft CVEs). Keep the bare-DLL references MiscUtil.dll, RocksmithToolkitLib.dll, X360.dll and zlib.net.dll via <Reference><HintPath> pointing at the repo-root DLLs. Drop legacy GAC <Reference> entries that are implicit in SDK-style. Build the library against net8.0 and validate each bare DLL loads/works via the .NET Framework compatibility shim. If any DLL (RocksmithToolkitLib is highest risk) fails to load or throws at runtime, record the failure and the candidate remediation (recompile from source, find a .NET-compatible replacement, or move to net8.0-windows with Microsoft.Windows.Compatibility) for follow-up in Task 009. Do not migrate to Azure.",
+      "dependencies": ["001-setup-baseline-dotnet8"],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "003-convert-cli-sdk-net8",
+      "description": "Convert the RocksmithToTab CLI executable to an SDK-style project targeting net8.0, migrate packages.config to PackageReference, and remove ClickOnce publishing configuration.",
+      "reason": "The CLI depends on RocksmithToTabLib (Task 002) and is the simpler executable to validate the new SDK-style toolchain before tackling the WinForms GUI.",
+      "requirements": "Rewrite RocksmithToTab.csproj as SDK-style with TargetFramework net8.0 and OutputType Exe, preserving StartupObject RocksmithToTab.Program. Migrate the packages.config entry (CommandLineParser 2.9.1) to a PackageReference and delete packages.config. Keep the bare RocksmithToolkitLib.dll reference via HintPath and the ProjectReference to RocksmithToTabLib. Remove all ClickOnce publishing configuration (ManifestCertificateThumbprint, ManifestKeyFile, BootstrapperPackage, PublishUrl and related properties). Build the CLI against net8.0.",
+      "dependencies": ["002-convert-lib-sdk-net8"],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "004-convert-gui-sdk-net8-windows",
+      "description": "Convert the RocksmithToTabGUI WinForms app to an SDK-style project targeting net8.0-windows with WinForms enabled, preserving settings, resources, and the application icon.",
+      "reason": "The GUI is the most complex project: it depends on both the library and the CLI, uses WinForms designers, user-scoped settings, and references (System.Deployment, System.DirectoryServices) that are not available or behave differently on .NET 8.",
+      "requirements": "Rewrite RocksmithToTabGUI.csproj as SDK-style with TargetFramework net8.0-windows, OutputType WinExe, and <UseWindowsForms>true</UseWindowsForms>. Migrate the CommandLineParser reference to a PackageReference 2.9.1. Drop the System.Deployment reference (ClickOnce API is unavailable in .NET 8 and grep confirmed no ApplicationDeployment usage). Verify System.DirectoryServices usage: if used, add the System.DirectoryServices NuGet package; if unused, drop the reference. Preserve the WinForms designer files (CallProgram, MainWindow), Properties/Resources.resx + Designer, and Properties/Settings.settings + Designer wired correctly for SDK-style so RocksmithToTabGUI.Properties.Settings.Default (RocksmithFolder, OutputFolder, FileNameTemplate, OutputFormat, IncrementalGeneration) and its data bindings continue to work. Preserve ApplicationIcon logo.ico. Remove all ClickOnce publishing configuration. Keep ProjectReferences to RocksmithToTabLib and RocksmithToTab. Build the GUI against net8.0-windows.",
+      "dependencies": ["002-convert-lib-sdk-net8", "003-convert-cli-sdk-net8"],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "005-migrate-packageconfig-to-packagereference",
+      "description": "Complete the migration of all remaining packages.config usage to PackageReference and remove the legacy packages restore mechanism.",
+      "reason": "SDK-style projects use PackageReference; leftover packages.config files and the repositories.config restore folder are obsolete and cause restore confusion.",
+      "requirements": "Ensure no packages.config files remain in any project after the conversions in Tasks 002-004. Delete any remaining packages.config files and packages/repositories.config. Remove reliance on the solution-level packages/ restore folder. Confirm dotnet restore resolves all packages purely from PackageReference entries.",
+      "dependencies": ["002-convert-lib-sdk-net8", "003-convert-cli-sdk-net8", "004-convert-gui-sdk-net8-windows"],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "006-consolidate-dependencies-commandlineparser",
+      "description": "Remove duplicate/orphaned dependencies and standardize on a single CommandLineParser version across the solution.",
+      "reason": "The packages folder contains both CommandLineParser 1.9.71 (orphaned/unused) and 2.9.1; a single, consistent version avoids version conflicts and reduces maintenance.",
+      "requirements": "Eliminate the orphaned CommandLineParser 1.9.71 package from packages/ and confirm it is referenced nowhere. Standardize all projects on CommandLineParser 2.9.1 via PackageReference. Consider introducing central package management (Directory.Packages.props) to pin shared package versions across the three projects.",
+      "dependencies": ["005-migrate-packageconfig-to-packagereference"],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "007-update-assemblyinfo-versioning",
+      "description": "Modernize assembly version metadata: remove 1.1.* wildcards, move version properties into the csproj files, and keep VersionInfo.cs constants consistent.",
+      "reason": "AssemblyVersion(\"1.1.*\") wildcards are incompatible with SDK-style deterministic builds, which will fail or warn unless version generation is reconciled.",
+      "requirements": "Remove the AssemblyVersion(\"1.1.*\") wildcard usage from all three AssemblyInfo.cs files. Either set <GenerateAssemblyInfo>false</GenerateAssemblyInfo> and retain trimmed AssemblyInfo.cs, or (preferred) enable assembly-info generation and move Version/AssemblyVersion/FileVersion (1.1.0.0) into each csproj, deleting the now-redundant attributes. Keep VersionInfo.cs constants (MAJOR=1, MINOR=1, BUILD=0, PATCH=0, ASSEMBLY_VERSION=\"1.1.0.0\", VERSION=\"1.1\") consistent with the csproj version. Optionally refresh copyright metadata.",
+      "dependencies": ["006-consolidate-dependencies-commandlineparser"],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "008-cleanup-appconfig-solution",
+      "description": "Clean up App.config/app.config and solution metadata: remove supportedRuntime entries, retain the GUI user-settings config, refresh the .sln, and remove obsolete build artifacts.",
+      "reason": "The <supportedRuntime version=\"v4.0\" sku=\".NETFramework,Version=v4.8.1\"/> entries are meaningless on .NET 8, while the GUI still needs an app.config for user-scoped settings.",
+      "requirements": "Remove the <supportedRuntime> entries from all App.config/app.config files. Retain an app.config for RocksmithToTabGUI so user-scoped Settings continue to load. Remove app.config files that no longer serve a purpose for the library/CLI. Update RocksmithToTab.sln if the project format change requires it. Remove obsolete bin/obj artifacts left over from the .NET Framework builds.",
+      "dependencies": ["007-update-assemblyinfo-versioning"],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "009-test-validation-net8",
+      "description": "Final testing and validation: restore/build the whole solution in Debug and Release, exercise the CLI and GUI end-to-end, and validate every bare-DLL dependency works at runtime on .NET 8.",
+      "reason": "Compilation success does not guarantee runtime success when relying on the .NET Framework compatibility shim; explicit end-to-end validation and pass/fail criteria are required to sign off the upgrade.",
+      "requirements": "Run dotnet restore and dotnet build for the full solution in both Debug and Release configurations. Run the CLI against a sample .psarc and confirm it produces correct tab output matching the Task 001 baseline. Launch the GUI; verify settings persistence (RocksmithFolder, OutputFolder, FileNameTemplate, OutputFormat, IncrementalGeneration), a successful conversion, and that logo.ico displays. Validate at runtime that each bare-DLL dependency (RocksmithToolkitLib, X360, zlib.net, MiscUtil) loads and functions on net8.0; document any runtime failure with its remediation (recompile from source, .NET-compatible replacement, or net8.0-windows + Microsoft.Windows.Compatibility). Acceptance criteria: (1) solution builds clean in Debug and Release with no errors; (2) CLI output matches baseline for the sample .psarc; (3) GUI launches, persists settings, converts successfully, and shows its icon; (4) no unresolved runtime failure in any bare-DLL dependency. Record explicit pass/fail for each criterion.",
+      "dependencies": ["008-cleanup-appconfig-solution"],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    }
+  ],
+  "metadata": {
+    "planName": "Upgrade RocksmithToTab to .NET 8 (In-Place)",
+    "projectName": "RocksmithToTab",
+    "language": "dotnet",
+    "createdAt": "2026-06-13T00:00:00Z",
+    "version": "1.0"
+  }
+}
