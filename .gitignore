@@ -1,4 +1,6 @@
 .vs/*
+.github/*
+.vscode/*
 
 RocksmithToolkitLib/bin/*
 RocksmithToolkitLib/obj/*
