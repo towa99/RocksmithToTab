@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -70,21 +71,32 @@ public partial class CallProgramWindow : Window
     {
         var officialSongs = Path.Combine(RocksmithPath, "songs.psarc");
         var dlcPath = Path.Combine(RocksmithPath, "dlc");
-        var programPath = Path.Combine(AppContext.BaseDirectory, "RocksmithToTab.exe");
         var filesToProcess = $"\"{officialSongs}\" \"{dlcPath}\"";
         var incremental = OnlyNewFiles ? "-i" : string.Empty;
 
+        var startInfo = new ProcessStartInfo
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            Arguments = $"-f {FileFormat} -o \"{OutputPath}\" -n \"{FileNameTemplate}\" -r {incremental} {filesToProcess}"
+        };
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            startInfo.FileName = Path.Combine(AppContext.BaseDirectory, "RocksmithToTab.exe");
+        }
+        else
+        {
+            var dllPath = Path.Combine(AppContext.BaseDirectory, "RocksmithToTab.dll");
+            startInfo.FileName = "dotnet";
+            startInfo.Arguments = $"\"{dllPath}\" {startInfo.Arguments}";
+        }
+
         process = new Process
         {
-            StartInfo = new ProcessStartInfo
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardError = true,
-                RedirectStandardOutput = true,
-                FileName = programPath,
-                Arguments = $"-f {FileFormat} -o \"{OutputPath}\" -n \"{FileNameTemplate}\" -r {incremental} {filesToProcess}"
-            },
+            StartInfo = startInfo,
             EnableRaisingEvents = true
         };
 
