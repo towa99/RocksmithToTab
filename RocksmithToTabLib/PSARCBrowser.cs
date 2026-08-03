@@ -12,11 +12,12 @@ using RocksmithToolkitLib.DLCPackage.Manifest;
 using RocksmithToolkitLib.DLCPackage;
 using RocksmithToolkitLib.Sng2014HSL;
 using RocksmithToolkitLib.DLCPackage.Manifest2014;
+using MiscUtil.IO;
 
 namespace RocksmithToTabLib
 {
     /// <summary>
-    /// Reads in a Rocksmith PSARC archive and collects information on the 
+    /// Reads in a Rocksmith PSARC archive and collects information on the
     /// contained tracks. Can extract specific tracks for processing.
     /// </summary>
     public class PsarcBrowser
@@ -58,7 +59,7 @@ namespace RocksmithToTabLib
                 var splitPoint = fileName.LastIndexOf('_');
                 var identifier = fileName.Substring(0, splitPoint);
                 var arrangement = fileName.Substring(splitPoint + 1);
-                
+
                 // temporary: exclude vocals from list until we can actually deal with them
                 if (arrangement.ToLower().StartsWith("vocals") || arrangement.ToLower().StartsWith("jvocals"))
                     continue;
@@ -145,8 +146,20 @@ namespace RocksmithToTabLib
                 attr = manifest.Entries.ToArray()[0].Value.ToArray()[0].Value;
             }
 
-            // get contents of .sng file
-            Sng2014File sng = Sng2014File.ReadSng(sngFile.Data.OpenStream(), platform);
+            // get contents of .sng file without triggering Toolkit's WinForms-bound Rijndael type initializer
+            Sng2014File sng;
+            using (var packed = sngFile.Data.OpenStream())
+            using (var unpacked = new MemoryStream())
+            {
+                SngDecryptor.UnpackSng(packed, unpacked, platform);
+                unpacked.Seek(0, SeekOrigin.Begin);
+
+                sng = new Sng2014File();
+                using (var readerSng = new EndianBinaryReader(platform.GetBitConverter, unpacked))
+                {
+                    sng.Read(readerSng);
+                }
+            }
 
             return new Song2014(sng, attr);
         }

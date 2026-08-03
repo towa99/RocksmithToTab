@@ -37,6 +37,8 @@ namespace RocksmithToTab
             // create output dir, if necessary
             Directory.CreateDirectory(options.OutputDirectory);
 
+            int filesWritten = 0;
+
             if (!options.XmlMode)
             {
                 if (options.Incremental)
@@ -44,7 +46,7 @@ namespace RocksmithToTab
                     // only process files which were modified since the last run, we do this
                     // by comparing their last modified date against a timestamp file we store
                     // in the output directory
-                    inputFiles = FilterOldFiles(inputFiles, options.OutputDirectory);
+                    inputFiles = FilterOldFiles(inputFiles, options.OutputDirectory, options.OutputFormat);
                 }
 
                 for (int i = 0; i < inputFiles.Count; ++i)
@@ -54,9 +56,10 @@ namespace RocksmithToTab
                     Console.WriteLine("[{1}/{2}] Opening archive {0} ...", baseFileName, i+1, inputFiles.Count);
                     try
                     {
-                        ExportPsarc(fileName, options);
+                        filesWritten += ExportPsarc(fileName, options);
                     } catch (Exception e) {
-                        Console.WriteLine("Couldn't get Song list of '{0}'", baseFileName);
+                        Console.WriteLine("Couldn't get song list of '{0}': {1}", baseFileName, e.Message);
+                        Console.WriteLine(e.ToString());
                     }
                 }
 
@@ -64,17 +67,21 @@ namespace RocksmithToTab
                 {
                     Console.WriteLine("All files up to date. Nothing to do :)");
                 }
-                else
+                else if (filesWritten > 0)
                 {
                     // finally, create a timestamp file in the output directory for future reference
-                    var stream = File.CreateText(Path.Combine(options.OutputDirectory, ".rs2tab.timestamp"));
+                    var stream = File.CreateText(GetTimestampPath(options.OutputDirectory, options.OutputFormat));
                     stream.Write(System.DateTime.UtcNow);
                     stream.Close();
+                }
+                else
+                {
+                    Console.WriteLine("No files were written. Timestamp not updated.");
                 }
             }
             else
             {
-                ExportXml(inputFiles, options);
+                filesWritten = ExportXml(inputFiles, options);
             }
         }
 
@@ -86,8 +93,8 @@ namespace RocksmithToTab
         /// </summary>
         static string[] SimpleGlob(string path)
         {
-            string directory = Path.GetDirectoryName(path); 
-            string filePattern = Path.GetFileName(path); 
+            string directory = Path.GetDirectoryName(path);
+            string filePattern = Path.GetFileName(path);
 
             // if path only contains pattern then use current directory
             if (String.IsNullOrEmpty(directory))
@@ -131,12 +138,12 @@ namespace RocksmithToTab
         }
 
 
-        static List<string> FilterOldFiles(List<string> inputFiles, string outputPath)
+        static List<string> FilterOldFiles(List<string> inputFiles, string outputPath, string outputFormat)
         {
             // remove any file from the list whose last modification time is older than
             // the timestamp in the given output directory.
 
-            string timestampPath = Path.Combine(outputPath, ".rs2tab.timestamp");
+            string timestampPath = GetTimestampPath(outputPath, outputFormat);
             var tsInfo = new FileInfo(timestampPath);
             if (!tsInfo.Exists)
                 return inputFiles;
@@ -159,9 +166,10 @@ namespace RocksmithToTab
         }
 
 
-        static void ExportPsarc(string psarcFile, CmdOptions options)
+        static int ExportPsarc(string psarcFile, CmdOptions options)
         {
             var archiveName = Path.GetFileNameWithoutExtension(psarcFile);
+            int filesWritten = 0;
             try
             {
                 var browser = new PsarcBrowser(psarcFile);
@@ -177,7 +185,7 @@ namespace RocksmithToTab
                             song.Artist, song.Title, song.Album, song.Year,
                             string.Join(", ", song.Arrangements));
                     }
-                    return;
+                    return 0;
                 }
 
                 // collect all songs to convert
@@ -215,7 +223,8 @@ namespace RocksmithToTab
                         } catch (Exception ex)
                         {
                             Console.WriteLine("Could not parse song '{0}'", ex.Message);
-                        }                        
+                            Console.WriteLine(ex.ToString());
+                        }
                         if (arrangement == null)
                         {
                             Console.WriteLine(" Failed to get arrangement {0}", arr);
@@ -239,7 +248,8 @@ namespace RocksmithToTab
                             string baseFileName = ConstructFileName(options.FileNameFormat, score, song.Identifier,
                                 archiveName, toolkitInfo);
                             baseFileName = CleanFileName(string.Format("{0} ({1})", baseFileName, arr));
-                            SaveScore(score, baseFileName, options.OutputDirectory, options.OutputFormat);
+                            if (TrySaveScore(score, baseFileName, options.OutputDirectory, options.OutputFormat))
+                                filesWritten++;
                             // remember to remove the track from the score again
                             score.Tracks.Clear();
                         }
@@ -250,7 +260,8 @@ namespace RocksmithToTab
                         score.SortTracks();
                         string baseFileName = CleanFileName(
                             ConstructFileName(options.FileNameFormat, score, song.Identifier, archiveName, toolkitInfo));
-                        SaveScore(score, baseFileName, options.OutputDirectory, options.OutputFormat);
+                        if (TrySaveScore(score, baseFileName, options.OutputDirectory, options.OutputFormat))
+                            filesWritten++;
                     }
                 }
                 Console.WriteLine();
@@ -261,13 +272,16 @@ namespace RocksmithToTab
                 Console.WriteLine(e.Message);
             }
 
+            return filesWritten;
+
         }
 
 
-        static void ExportXml(List<string> inputFiles, CmdOptions options)
+        static int ExportXml(List<string> inputFiles, CmdOptions options)
         {
             Score score = new Score();
             string identifier = "none";
+            int filesWritten = 0;
             foreach (var xmlFile in inputFiles)
             {
                 Console.WriteLine("Processing {0} ...", xmlFile);
@@ -283,7 +297,7 @@ namespace RocksmithToTab
 
                 if (arrangement != null)
                 {
-                    // xml files should be named "songidentifier_arrangement.xml", 
+                    // xml files should be named "songidentifier_arrangement.xml",
                     // extract the arrangement identifier, which we use to set
                     // the track name and track color as well as output file name
                     string baseFileName = Path.GetFileNameWithoutExtension(xmlFile);
@@ -299,7 +313,8 @@ namespace RocksmithToTab
                         baseFileName = CleanFileName(
                             ConstructFileName(options.FileNameFormat, score, identifier, identifier, null));
                         baseFileName += " (" + arr + ")";
-                        SaveScore(score, baseFileName, options.OutputDirectory, options.OutputFormat);
+                        if (TrySaveScore(score, baseFileName, options.OutputDirectory, options.OutputFormat))
+                            filesWritten++;
                         // remember to remove the track from the score again
                         score.Tracks.Clear();
                     }
@@ -311,12 +326,15 @@ namespace RocksmithToTab
                 score.SortTracks();
                 string baseFileName = CleanFileName(
                     ConstructFileName(options.FileNameFormat, score, identifier, identifier, null));
-                SaveScore(score, baseFileName, options.OutputDirectory, options.OutputFormat);
+                if (TrySaveScore(score, baseFileName, options.OutputDirectory, options.OutputFormat))
+                    filesWritten++;
             }
+
+            return filesWritten;
         }
 
 
-        static void ExportArrangement(Score score, Song2014 arrangement, string identifier, int difficulty, 
+        static void ExportArrangement(Score score, Song2014 arrangement, string identifier, int difficulty,
             string originalFile, ToolkitInfo toolkitInfo)
         {
             var track = Converter.ConvertArrangement(arrangement, identifier, difficulty);
@@ -343,26 +361,59 @@ namespace RocksmithToTab
         static GpxExporter gpxExporter = new GpxExporter();
         static GP5File gp5Exporter = new GP5File();
 
-        static void SaveScore(Score score, string baseFileName, string outputDirectory, string outputFormat)
+        static bool TrySaveScore(Score score, string baseFileName, string outputDirectory, string outputFormat)
         {
+            string outputPath = BuildOutputPath(baseFileName, outputDirectory, outputFormat);
+            try
+            {
+                outputFormat = NormalizeOutputFormat(outputFormat);
+                string basePath = Path.Combine(outputDirectory, baseFileName);
+                // make sure that the directory where the path points to exists
+                string dir = Path.GetDirectoryName(basePath);
+                Directory.CreateDirectory(dir);
+
+                if (outputFormat == "gp5")
+                {
+                    gp5Exporter.ExportScore(score, outputPath);
+                }
+                else if (outputFormat == "gpif")
+                {
+                    gpxExporter.ExportGpif(score, outputPath);
+                }
+                else
+                {
+                    gpxExporter.ExportGPX(score, outputPath);
+                }
+
+                Console.WriteLine(" Saved {0}", outputPath);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(" Failed to save {0}: {1}", outputPath, ex.Message);
+                return false;
+            }
+        }
+
+        static string BuildOutputPath(string baseFileName, string outputDirectory, string outputFormat)
+        {
+            outputFormat = NormalizeOutputFormat(outputFormat);
             string basePath = Path.Combine(outputDirectory, baseFileName);
-            // make sure that the directory where the path points to exists
-            string dir = Path.GetDirectoryName(basePath);
-            Directory.CreateDirectory(dir);
+            return basePath + "." + outputFormat;
+        }
 
-            if (outputFormat == "gp5")
-            {
-                gp5Exporter.ExportScore(score, basePath + ".gp5");
-            }
-            else if (outputFormat == "gpif")
-            {
-                gpxExporter.ExportGpif(score, basePath + ".gpif");
-            }
-            else
-            {
-                gpxExporter.ExportGPX(score, basePath + ".gpx");
-            }
+        static string GetTimestampPath(string outputDirectory, string outputFormat)
+        {
+            var normalizedFormat = NormalizeOutputFormat(outputFormat);
+            return Path.Combine(outputDirectory, $".rs2tab.{normalizedFormat}.timestamp");
+        }
 
+        static string NormalizeOutputFormat(string outputFormat)
+        {
+            if (string.IsNullOrWhiteSpace(outputFormat))
+                return "gp5";
+
+            return outputFormat.Trim().ToLowerInvariant();
         }
 
 
@@ -402,7 +453,7 @@ namespace RocksmithToTab
 
         static string CleanFileName(string fileName)
         {
-            // allow path separators, since we want to allow to construct subdirectories. they shouldn't 
+            // allow path separators, since we want to allow to construct subdirectories. they shouldn't
             // occur in song names or similar, anyway
             var invalidChars = Path.GetInvalidFileNameChars().Where(x => x != Path.DirectorySeparatorChar);
             var cleaned = fileName.Where(x => !invalidChars.Contains(x)).ToArray();
