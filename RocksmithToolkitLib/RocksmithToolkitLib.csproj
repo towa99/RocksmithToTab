@@ -19,21 +19,21 @@
     <Compile Include="Shims\Extensions\IOExtension.cs" />
     <Compile Include="Shims\Sng\Sng2014FileWriter.cs" />
 
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\Platform.cs" Link="Toolkit\Platform.cs" />
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\GlobalsLib.cs" Link="Toolkit\GlobalsLib.cs" />
+    <Compile Include="Toolkit\Platform.cs" />
+    <Compile Include="Toolkit\GlobalsLib.cs" />
 
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\Extensions\FileStreamExtension.cs" Link="Toolkit\Extensions\FileStreamExtension.cs" />
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\Extensions\MemoryStreamExtension.cs" Link="Toolkit\Extensions\MemoryStreamExtension.cs" />
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\Extensions\EnumerableExtension.cs" Link="Toolkit\Extensions\EnumerableExtension.cs" />
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\Extensions\StringExtensions.cs" Link="Toolkit\Extensions\StringExtensions.cs" />
+    <Compile Include="Toolkit\Extensions\FileStreamExtension.cs" />
+    <Compile Include="Toolkit\Extensions\MemoryStreamExtension.cs" />
+    <Compile Include="Toolkit\Extensions\EnumerableExtension.cs" />
+    <Compile Include="Toolkit\Extensions\StringExtensions.cs" />
 
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\PSARC\BigEndianBinaryReader.cs" Link="Toolkit\PSARC\BigEndianBinaryReader.cs" />
+    <Compile Include="Toolkit\PSARC\BigEndianBinaryReader.cs" />
 
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\Sng\Constants.cs" Link="Toolkit\Sng\Constants.cs" />
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\Sng\Sng2014HSL.cs" Link="Toolkit\Sng\Sng2014HSL.cs" />
+    <Compile Include="Toolkit\Sng\Constants.cs" />
+    <Compile Include="Toolkit\Sng\Sng2014HSL.cs" />
 
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\XML\Song.cs" Link="Toolkit\XML\Song.cs" />
-    <Compile Include="..\rocksmith-custom-song-toolkit\RocksmithToolkitLib\XML\Song2014.cs" Link="Toolkit\XML\Song2014.cs" />
+    <Compile Include="Toolkit\XML\Song.cs" />
+    <Compile Include="Toolkit\XML\Song2014.cs" />
 
     <Compile Include="Shims\Sng\SngEnums.cs" />
     <Compile Include="Shims\ToolkitVersion.cs" />
