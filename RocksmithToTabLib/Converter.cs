@@ -149,11 +149,11 @@ namespace RocksmithToTabLib
                     Name = rsTemplate.ChordName,
                     Frets = new int[] { rsTemplate.Fret0, rsTemplate.Fret1, rsTemplate.Fret2,
                         rsTemplate.Fret3, rsTemplate.Fret4, rsTemplate.Fret5 },
-                    Fingers = new int[] { rsTemplate.Finger0, rsTemplate.Finger1, 
+                    Fingers = new int[] { rsTemplate.Finger0, rsTemplate.Finger1,
                         rsTemplate.Finger2, rsTemplate.Finger3, rsTemplate.Finger4,
                         rsTemplate.Finger5 }
                 };
-                // correct for capo position. this is necessary since Rocksmith is weird when using 
+                // correct for capo position. this is necessary since Rocksmith is weird when using
                 // a capo: the open string is indexed as 0, but any pressed fret is given as the
                 // absolute fret, not relative to the capo.
                 for (int j = 0; j < 6; ++j)
@@ -173,7 +173,7 @@ namespace RocksmithToTabLib
         static List<Bar> GetBars(Song2014 arrangement)
         {
             var bars = new List<Bar>();
-            // Rocksmith keeps a list of ebeats with sub-beats, which translate to 
+            // Rocksmith keeps a list of ebeats with sub-beats, which translate to
             // the actual beats in the measure. We can use this to make a sensible guess of
             // the measure's time.
             Bar currentMeasure = null;
@@ -224,7 +224,7 @@ namespace RocksmithToTabLib
             {
                 //var lastBar = bars.Last();
                 //lastBar.End = arrangement.SongLength;
-                //lastBar.GuessTimeAndBPM(arrangement.AverageTempo);                
+                //lastBar.GuessTimeAndBPM(arrangement.AverageTempo);
 
                 // remove last bar, as it seems to have no actual function
                 bars.RemoveAt(bars.Count - 1);
@@ -238,7 +238,7 @@ namespace RocksmithToTabLib
         {
             // Rocksmith keeps its notes separated by the difficulty levels. Higher difficulty
             // levels only contain notes for phrases where the notes differ from lower levels.
-            // This makes collection a little awkward, as we have to go phrase by phrase, 
+            // This makes collection a little awkward, as we have to go phrase by phrase,
             // to extract all the right notes.
             int maxDifficulty = 0;
             IEnumerable<Chord> allNotes = new List<Chord>();
@@ -461,7 +461,7 @@ namespace RocksmithToTabLib
 
         static void HandleSustainsAndSilence(List<Bar> bars)
         {
-            // Wo go through all bars and extend sustained notes or chords at the end of 
+            // Wo go through all bars and extend sustained notes or chords at the end of
             // a bar.
             Chord lastChord = null;
             var sustainedNotes = new Dictionary<int, Note>();
@@ -551,7 +551,7 @@ namespace RocksmithToTabLib
             var after = newNote.BendValues.FirstOrDefault();
             if (after != null)
             {
-                // there may be a linear change in bend between the two notes, calculate the 
+                // there may be a linear change in bend between the two notes, calculate the
                 // bend value at the point between both notes and insert into each note
                 float beforeStart = (before != null) ? before.Start : 0;
                 float beforeStep = (before != null) ? before.Step : 0;
@@ -710,7 +710,7 @@ namespace RocksmithToTabLib
 
                     ++curChord;
                 }
-                
+
 
                 bar.Chords.RemoveAll(x => x.Duration == 0);
             }
@@ -721,7 +721,7 @@ namespace RocksmithToTabLib
         static void SplitImplicitSlides(List<Bar> bars)
         {
             // Unfortunately, for targeted slides, Rocksmith does not usually follow the sliding note
-            // with a target note, so the target note may be implied only. Of course, this does not 
+            // with a target note, so the target note may be implied only. Of course, this does not
             // work for our export, so if we find such a case, we need to split the sliding note into
             // two and set the second one to the target.
             Chord lastChord = null;
@@ -843,7 +843,7 @@ namespace RocksmithToTabLib
                         if (activeBend)
                         {
                             // We need to ensure that there is a bend point at the beginning
-                            // and end of a note. If there isn't one, insert it with the right 
+                            // and end of a note. If there isn't one, insert it with the right
                             // value.
                             var firstBend = note.BendValues.First();
                             if (firstBend.RelativePosition <= 0.005)

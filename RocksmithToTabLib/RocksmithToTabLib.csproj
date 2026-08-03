@@ -16,6 +16,7 @@
   <ItemGroup>
     <PackageReference Include="CommandLineParser" />
     <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="zlib.net" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,15 +24,13 @@
     <Reference Include="MiscUtil">
       <HintPath>..\MiscUtil.dll</HintPath>
     </Reference>
-    <Reference Include="RocksmithToolkitLib">
-      <HintPath>..\RocksmithToolkitLib.dll</HintPath>
-    </Reference>
     <Reference Include="X360">
       <HintPath>..\X360.dll</HintPath>
     </Reference>
-    <Reference Include="zlib.net">
-      <HintPath>..\zlib.net.dll</HintPath>
-    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RocksmithToolkitLib\RocksmithToolkitLib.csproj" />
   </ItemGroup>
 
 </Project>

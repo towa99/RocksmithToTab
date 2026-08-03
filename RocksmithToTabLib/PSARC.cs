@@ -15,7 +15,6 @@ using System.Linq;
 using System.Text;
 using System.Security.Cryptography;
 using RocksmithToolkitLib.PSARC;
-using RocksmithToolkitLib.DLCPackage;
 using RocksmithToolkitLib.Extensions;
 
 namespace RocksmithToTabLib
@@ -113,7 +112,7 @@ namespace RocksmithToTabLib
                 var decStream = new TempFileStream();
                 using (var outputStream = new MemoryStream())
                 {
-                    RijndaelEncryptor.DecryptPSARC(str, outputStream, this.header.TotalTOCSize);
+                    PsarcDecryptor.DecryptTOC(str, outputStream, this.header.TotalTOCSize);
 
                     int bytesRead;
                     byte[] buffer = new byte[30000];
@@ -189,6 +188,57 @@ namespace RocksmithToTabLib
 		}
 
 	}
+
+    internal static class PsarcDecryptor
+    {
+        private static readonly byte[] PsarcKey = new byte[32]
+        {
+            0xC5, 0x3D, 0xB2, 0x38, 0x70, 0xA1, 0xA2, 0xF7,
+            0x1C, 0xAE, 0x64, 0x06, 0x1F, 0xDD, 0x0E, 0x11,
+            0x57, 0x30, 0x9D, 0xC8, 0x52, 0x04, 0xD4, 0xC5,
+            0xBF, 0xDF, 0x25, 0x09, 0x0D, 0xF2, 0x57, 0x2C
+        };
+
+        public static void DecryptTOC(Stream input, Stream output, long len)
+        {
+            using (var rij = new RijndaelManaged())
+            {
+                rij.Padding = PaddingMode.None;
+                rij.Mode = CipherMode.CFB;
+                rij.BlockSize = 128;
+                rij.FeedbackSize = 128;
+                rij.IV = new byte[16];
+                rij.Key = PsarcKey;
+
+                Crypto(input, output, rij.CreateDecryptor(), len);
+            }
+        }
+
+        private static void Crypto(Stream input, Stream output, ICryptoTransform transform, long len)
+        {
+            var buffer = new byte[512];
+            int pad = buffer.Length - (int)(len % buffer.Length);
+            using (var coder = new CryptoStream(output, transform, CryptoStreamMode.Write, true))
+            {
+                while (input.Position < len)
+                {
+                    int size = (int)Math.Min(len - input.Position, buffer.Length);
+                    int bytesRead = input.Read(buffer, 0, size);
+                    if (bytesRead <= 0)
+                        break;
+                    coder.Write(buffer, 0, bytesRead);
+                }
+
+                if (pad > 0)
+                    coder.Write(new byte[pad], 0, pad);
+
+                coder.Flush();
+            }
+
+            output.Seek(0, SeekOrigin.Begin);
+            output.Flush();
+        }
+    }
 
 
     public class Entry
