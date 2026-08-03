@@ -2,10 +2,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
+using System.Text;
 using CommandLine;
 using CommandLine.Text;
 using RocksmithToTabLib;
-using RocksmithToolkitLib.Xml;
+using RocksmithToolkitLib.XML;
 
 
 namespace RocksmithToTab
@@ -14,6 +15,8 @@ namespace RocksmithToTab
     {
         static void Main(string[] args)
         {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
             // parse command line arguments
             CommandLine.ParserResult<CmdOptions> result = CommandLine.Parser.Default.ParseArguments<CmdOptions>(args);
             CmdOptions options = result.Value;
@@ -222,8 +225,7 @@ namespace RocksmithToTab
                             arrangement = browser.GetArrangement(song.Identifier, arr);
                         } catch (Exception ex)
                         {
-                            Console.WriteLine("Could not parse song '{0}'", ex.Message);
-                            Console.WriteLine(ex.ToString());
+                            Console.WriteLine("Could not parse arrangement {0} for song {1}: {2}", arr, song.Identifier, ex.Message);
                         }
                         if (arrangement == null)
                         {

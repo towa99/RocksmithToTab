@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using RocksmithToolkitLib.Xml;
+using RocksmithToolkitLib.XML;
 
 namespace RocksmithToTabLib
 {
@@ -115,7 +115,7 @@ namespace RocksmithToTabLib
 
 
     /// <summary>
-    /// A single bar in a track. Specifies time and tempo and contains the actual 
+    /// A single bar in a track. Specifies time and tempo and contains the actual
     /// notes in the bar.
     /// </summary>
     public class Bar
@@ -151,9 +151,9 @@ namespace RocksmithToTabLib
         public Single GetDuration(Single start, Single length)
         {
             // Since notes can be just a bit offbeat, duration recognition is actually
-            // quite tricky. Taking into account the individual sub-beats helps a lot, 
+            // quite tricky. Taking into account the individual sub-beats helps a lot,
             // since they might relay a bit of information about the amount the beats are
-            // off from the metronome. So we split each note into the parts belonging to 
+            // off from the metronome. So we split each note into the parts belonging to
             // one sub-beat and calculate the note duration for that beat individually.
             Single duration = 0;
             for (int i = 0; i < BeatTimes.Count - 1; ++i)

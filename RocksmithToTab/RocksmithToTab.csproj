@@ -21,13 +21,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Bare .NET Framework DLL kept via HintPath; runtime compatibility validated in Task 009 -->
-    <Reference Include="RocksmithToolkitLib">
-      <HintPath>..\RocksmithToolkitLib.dll</HintPath>
+    <!-- Bare .NET Framework DLLs kept via HintPath; runtime compatibility validated in Task 009 -->
+    <Reference Include="X360">
+      <HintPath>..\X360.dll</HintPath>
     </Reference>
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RocksmithToolkitLib\RocksmithToolkitLib.csproj" />
     <ProjectReference Include="..\RocksmithToTabLib\RocksmithToTabLib.csproj" />
   </ItemGroup>
 

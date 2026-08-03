@@ -1,10 +1,10 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="RocksmithToTabGUI.MainWindow"
-        Width="620"
-        Height="420"
-        MinWidth="560"
-        MinHeight="400"
+        Width="470"
+        Height="480"
+        MinWidth="430"
+        MinHeight="430"
         Title="Rocksmith To Tab Converter">
   <Grid RowDefinitions="Auto,*" Margin="14">
     <TextBlock Text="Rocksmith To Tab Converter" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10" />
@@ -13,13 +13,13 @@
       <StackPanel Spacing="10">
         <TextBlock Text="Rocksmith 2014 directory:" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <TextBox x:Name="RocksmithFolder" Grid.Column="0" />
+          <TextBox x:Name="RocksmithFolder" Grid.Column="0" Width="390" HorizontalAlignment="Left" />
           <Button Grid.Column="1" Content="..." Width="34" Click="RocksmithFolderSelect_Click" />
         </Grid>
 
         <TextBlock Text="Where do you want to save the created tabs?" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <TextBox x:Name="OutputFolder" Grid.Column="0" />
+          <TextBox x:Name="OutputFolder" Grid.Column="0" Width="390" HorizontalAlignment="Left" />
           <Button Grid.Column="1" Content="..." Width="34" Click="OutputFolderSelect_Click" />
         </Grid>
 
@@ -31,7 +31,7 @@
         </ComboBox>
 
         <TextBlock Text="Filename template for generated tabs. If you don't know what this does, leave it at its default value!" TextWrapping="Wrap" />
-        <TextBox x:Name="FileNameTemplate" />
+        <TextBox x:Name="FileNameTemplate" Width="390" HorizontalAlignment="Left" />
 
         <TextBlock Text="Incremental tab generation?" />
         <ComboBox x:Name="IncrementalGeneration" SelectedIndex="1">

@@ -1,11 +1,18 @@
 .vs/*
 
-RocksmithToTab/bin/*
-RocksmithToTab/obj/*
+RocksmithToolkitLib/bin/*
+RocksmithToolkitLib/obj/*
+
 RocksmithToTabLib/bin/*
 RocksmithToTabLib/obj/*
+
+RocksmithToTab/bin/*
+RocksmithToTab/obj/*
 RocksmithToTab/publish/*
+
 RocksmithToTabGUI/bin/*
 RocksmithToTabGUI/obj/*
 RocksmithToTabGUI/publish/*
+
+
 RocksmithToTab*.suo

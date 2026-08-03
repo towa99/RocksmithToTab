@@ -7,8 +7,7 @@ using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using RocksmithToolkitLib;
-using RocksmithToolkitLib.Xml;
-using RocksmithToolkitLib.DLCPackage.Manifest;
+using RocksmithToolkitLib.XML;
 using RocksmithToolkitLib.DLCPackage;
 using RocksmithToolkitLib.Sng2014HSL;
 using RocksmithToolkitLib.DLCPackage.Manifest2014;
@@ -139,29 +138,32 @@ namespace RocksmithToTabLib
             Attributes2014 attr;
             using (var reader = new StreamReader(jsonFile.Data.OpenStream()))
             {
-                var manifest = JsonConvert.DeserializeObject<Manifest2014<Attributes2014>>(
-                    reader.ReadToEnd());
-                if (manifest == null)
+                var root = JObject.Parse(reader.ReadToEnd());
+                var attrToken = root["Entries"]?.First?.First?["Attributes"];
+                if (attrToken == null)
                     return null;
-                attr = manifest.Entries.ToArray()[0].Value.ToArray()[0].Value;
+
+                attr = attrToken.ToObject<Attributes2014>();
+                if (attr == null)
+                    return null;
             }
 
             // get contents of .sng file without triggering Toolkit's WinForms-bound Rijndael type initializer
-            Sng2014File sng;
+            RocksmithToolkitLib.Sng2014HSL.Sng sngData;
             using (var packed = sngFile.Data.OpenStream())
             using (var unpacked = new MemoryStream())
             {
                 SngDecryptor.UnpackSng(packed, unpacked, platform);
                 unpacked.Seek(0, SeekOrigin.Begin);
 
-                sng = new Sng2014File();
+                sngData = new RocksmithToolkitLib.Sng2014HSL.Sng();
                 using (var readerSng = new EndianBinaryReader(platform.GetBitConverter, unpacked))
                 {
-                    sng.Read(readerSng);
+                    sngData.read(readerSng);
                 }
             }
 
-            return new Song2014(sng, attr);
+            return new Song2014(sngData, attr);
         }
 
 

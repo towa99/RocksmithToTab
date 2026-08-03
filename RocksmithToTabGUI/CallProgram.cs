@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -23,6 +24,10 @@ public partial class CallProgramWindow : Window
     private Button cancelProcess;
     private TextBox consoleOutput;
     private Process process;
+    private bool cancellationRequested;
+    private readonly StringBuilder outputBuffer = new StringBuilder();
+    private readonly object outputBufferLock = new object();
+    private readonly DispatcherTimer outputFlushTimer;
 
     public CallProgramWindow()
     {
@@ -33,6 +38,13 @@ public partial class CallProgramWindow : Window
         currentFileLabel = this.FindControl<TextBlock>("CurrentFileLabel");
         cancelProcess = this.FindControl<Button>("CancelProcess");
         consoleOutput = this.FindControl<TextBox>("ConsoleOutput");
+
+        outputFlushTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(100)
+        };
+        outputFlushTimer.Tick += OutputFlushTimer_Tick;
+        outputFlushTimer.Start();
 
         Opened += OnOpened;
         Closing += OnClosing;
@@ -50,23 +62,8 @@ public partial class CallProgramWindow : Window
 
     private void OnClosing(object sender, WindowClosingEventArgs e)
     {
-        if (process != null)
-        {
-            try
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill();
-                }
-            }
-            catch (InvalidOperationException)
-            {
-                // Process already exited.
-            }
-
-            process.Dispose();
-            process = null;
-        }
+        outputFlushTimer.Stop();
+        TerminateProcess();
     }
 
     private void StartProcess()
@@ -102,8 +99,21 @@ public partial class CallProgramWindow : Window
 
     private void Process_Exited(object sender, EventArgs e)
     {
+        if (cancellationRequested)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                cancelProcess.IsEnabled = true;
+                cancelProcess.Content = "Close";
+                currentFileLabel.Text = "Canceled.";
+                Title = "Converting tabs... Canceled.";
+            });
+            return;
+        }
+
         Dispatcher.UIThread.Post(() =>
         {
+            cancelProcess.IsEnabled = true;
             cancelProcess.Content = "Close";
             currentFileLabel.Text = "All done :)";
             Title = "Converting tabs... Done.";
@@ -130,12 +140,47 @@ public partial class CallProgramWindow : Window
             return;
         }
 
-        Dispatcher.UIThread.Post(() => AddOutput(e.Data));
+        lock (outputBufferLock)
+        {
+            outputBuffer.AppendLine(e.Data);
+        }
+    }
+
+    private void OutputFlushTimer_Tick(object sender, EventArgs e)
+    {
+        if (cancellationRequested)
+        {
+            return;
+        }
+
+        string bufferedOutput;
+        lock (outputBufferLock)
+        {
+            if (outputBuffer.Length == 0)
+            {
+                return;
+            }
+
+            bufferedOutput = outputBuffer.ToString();
+            outputBuffer.Clear();
+        }
+
+        foreach (var line in bufferedOutput.Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            AddOutput(line);
+        }
     }
 
     private void AddOutput(string output)
     {
-        consoleOutput.Text = (consoleOutput.Text ?? string.Empty) + output + Environment.NewLine;
+        var currentText = consoleOutput.Text ?? string.Empty;
+        var nextText = currentText + output + Environment.NewLine;
+        if (nextText.Length > 20000)
+        {
+            nextText = nextText.Substring(nextText.Length - 20000);
+        }
+
+        consoleOutput.Text = nextText;
         consoleOutput.CaretIndex = consoleOutput.Text?.Length ?? 0;
 
         if (output.Length == 0 || (output[0] != '[' && output[0] != '('))
@@ -181,6 +226,74 @@ public partial class CallProgramWindow : Window
 
     private void CancelProcess_Click(object sender, RoutedEventArgs e)
     {
-        Close();
+        if (cancellationRequested)
+        {
+            Close();
+            return;
+        }
+
+        if (process == null)
+        {
+            Close();
+            return;
+        }
+
+        cancellationRequested = true;
+        FlushBufferedOutput();
+        cancelProcess.IsEnabled = false;
+        cancelProcess.Content = "Canceling...";
+        currentFileLabel.Text = "Canceling...";
+        Title = "Converting tabs... Canceling.";
+
+        TerminateProcess();
+    }
+
+    private void FlushBufferedOutput()
+    {
+        string bufferedOutput;
+        lock (outputBufferLock)
+        {
+            if (outputBuffer.Length == 0)
+            {
+                return;
+            }
+
+            bufferedOutput = outputBuffer.ToString();
+            outputBuffer.Clear();
+        }
+
+        foreach (var line in bufferedOutput.Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            AddOutput(line);
+        }
+    }
+
+    private void TerminateProcess()
+    {
+        if (process == null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Process already exited.
+        }
+        catch (Exception)
+        {
+            // Ignore termination errors while closing/canceling.
+        }
+        finally
+        {
+            process.Dispose();
+            process = null;
+        }
     }
 }

@@ -24,9 +24,13 @@
     <Reference Include="MiscUtil">
       <HintPath>..\MiscUtil.dll</HintPath>
     </Reference>
-    <Reference Include="RocksmithToolkitLib">
-      <HintPath>..\RocksmithToolkitLib.dll</HintPath>
+    <Reference Include="X360">
+      <HintPath>..\X360.dll</HintPath>
     </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RocksmithToolkitLib\RocksmithToolkitLib.csproj" />
   </ItemGroup>
 
 </Project>
