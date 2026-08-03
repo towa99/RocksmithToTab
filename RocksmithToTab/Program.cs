@@ -5,7 +5,7 @@ using System.IO;
 using CommandLine;
 using CommandLine.Text;
 using RocksmithToTabLib;
-using RocksmithToolkitLib.Xml;
+using RocksmithToolkitLib.XML;
 
 
 namespace RocksmithToTab
@@ -55,8 +55,11 @@ namespace RocksmithToTab
                     try
                     {
                         ExportPsarc(fileName, options);
-                    } catch (Exception e) {
-                        Console.WriteLine("Couldn't get Song list of '{0}'", baseFileName);
+                    }
+                    catch (Exception e)
+                    {
+                        Console.WriteLine("Couldn't process archive '{0}': {1}", baseFileName, e.Message);
+                        Console.WriteLine(e.ToString());
                     }
                 }
 

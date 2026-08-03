@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -72,22 +73,34 @@ public partial class CallProgramWindow : Window
     private void StartProcess()
     {
         var officialSongs = Path.Combine(RocksmithPath, "songs.psarc");
-        var dlcPath = Path.Combine(RocksmithPath, "dlc");
-        var programPath = Path.Combine(AppContext.BaseDirectory, "RocksmithToTab.exe");
+        var dlcPath = ResolveDirectoryCaseInsensitive(Path.Combine(RocksmithPath, "dlc"));
         var filesToProcess = $"\"{officialSongs}\" \"{dlcPath}\"";
         var incremental = OnlyNewFiles ? "-i" : string.Empty;
 
+        var programPath = Path.Combine(AppContext.BaseDirectory, "RocksmithToTab.exe");
+        var startInfo = new ProcessStartInfo
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            Arguments = $"-f {FileFormat} -o \"{OutputPath}\" -n \"{FileNameTemplate}\" -r {incremental} {filesToProcess}"
+        };
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            startInfo.FileName = programPath;
+        }
+        else
+        {
+            var dllPath = Path.Combine(AppContext.BaseDirectory, "RocksmithToTab.dll");
+            startInfo.FileName = "dotnet";
+            startInfo.Arguments = $"\"{dllPath}\" {startInfo.Arguments}";
+        }
+
         process = new Process
         {
-            StartInfo = new ProcessStartInfo
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardError = true,
-                RedirectStandardOutput = true,
-                FileName = programPath,
-                Arguments = $"-f {FileFormat} -o \"{OutputPath}\" -n \"{FileNameTemplate}\" -r {incremental} {filesToProcess}"
-            },
+            StartInfo = startInfo,
             EnableRaisingEvents = true
         };
 
@@ -95,9 +108,26 @@ public partial class CallProgramWindow : Window
         process.ErrorDataReceived += Process_OutputDataReceived;
         process.Exited += Process_Exited;
 
+        Console.WriteLine($"Starting process: {process.StartInfo.FileName} {process.StartInfo.Arguments}");
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+    }
+
+    private string ResolveDirectoryCaseInsensitive(string expectedPath)
+    {
+        if (Directory.Exists(expectedPath))
+            return expectedPath;
+
+        var parent = Path.GetDirectoryName(expectedPath);
+        if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent))
+            return expectedPath;
+
+        var targetName = Path.GetFileName(expectedPath);
+        var candidate = Directory.EnumerateFileSystemEntries(parent)
+            .FirstOrDefault(x => string.Equals(Path.GetFileName(x), targetName, StringComparison.OrdinalIgnoreCase));
+
+        return candidate ?? expectedPath;
     }
 
     private void Process_Exited(object sender, EventArgs e)
