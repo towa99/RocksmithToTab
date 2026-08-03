@@ -8,7 +8,9 @@
     <PackageVersion Include="Avalonia.Desktop" Version="11.3.7" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="11.3.7" />
     <PackageVersion Include="CommandLineParser" Version="2.9.1" />
+    <PackageVersion Include="JonSkeet.MiscUtil" Version="0.2.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageVersion Include="System.Configuration.ConfigurationManager" Version="9.0.5" />
+    <PackageVersion Include="zlib.net" Version="1.0.4" />
   </ItemGroup>
 </Project>
