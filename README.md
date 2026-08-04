@@ -20,10 +20,10 @@ The repository is now fully migrated to SDK-style .NET projects and targets `net
 ## Screenshots
 
 Main window:
-![GUI](pics/gui1.png)
+![GUI](pics/Gui1.png)
 
 Convertion dialog:
-![GUI](pics/gui2.png)
+![GUI](pics/Gui2.png)
 
 ## Requirements
 
