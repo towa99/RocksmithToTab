@@ -15,18 +15,9 @@
 
   <ItemGroup>
     <PackageReference Include="CommandLineParser" />
+    <PackageReference Include="JonSkeet.MiscUtil" />
     <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="zlib.net" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Bare .NET Framework DLLs kept via HintPath; runtime compatibility validated in Task 009 -->
-    <Reference Include="MiscUtil">
-      <HintPath>..\MiscUtil.dll</HintPath>
-    </Reference>
-    <Reference Include="X360">
-      <HintPath>..\X360.dll</HintPath>
-    </Reference>
   </ItemGroup>
 
   <ItemGroup>
