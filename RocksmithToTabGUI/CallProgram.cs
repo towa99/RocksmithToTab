@@ -258,6 +258,12 @@ public partial class CallProgramWindow : Window
         Title = "Converting tabs... Canceling.";
 
         TerminateProcess();
+
+        // Ensure the dialog can always be closed even if Exited was not raised.
+        cancelProcess.IsEnabled = true;
+        cancelProcess.Content = "Close";
+        currentFileLabel.Text = "Canceled.";
+        Title = "Converting tabs... Canceled.";
     }
 
     private void FlushBufferedOutput()
