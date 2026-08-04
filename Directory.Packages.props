@@ -2,6 +2,7 @@
   <PropertyGroup>
     <!-- Central Package Management: all PackageReference items must omit Version here -->
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Avalonia" Version="11.3.7" />
@@ -12,5 +13,16 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageVersion Include="System.Configuration.ConfigurationManager" Version="9.0.5" />
     <PackageVersion Include="zlib.net" Version="1.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Legacy packages are currently required by SNG/PSARC code paths and only target .NET Framework. -->
+    <PackageReference Update="JonSkeet.MiscUtil" NoWarn="NU1701" />
+    <PackageReference Update="zlib.net" NoWarn="NU1701" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Tracked advisory in transitive desktop DBus dependency; kept until upstream package chain can be upgraded. -->
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-xrw6-gwf8-vvr9" />
   </ItemGroup>
 </Project>

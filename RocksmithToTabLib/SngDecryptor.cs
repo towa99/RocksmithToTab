@@ -79,16 +79,16 @@ namespace RocksmithToTabLib
             reader.ReadBytes(4);
             byte[] iv = reader.ReadBytes(16);
 
-            using (var rij = new RijndaelManaged())
+            using (var aes = Aes.Create())
             {
-                InitRijndael(rij, key, CipherMode.CFB);
-                rij.IV = iv;
+                InitSymmetric(aes, key, CipherMode.CFB);
+                aes.IV = iv;
 
                 var buffer = new byte[16];
                 long len = input.Length - input.Position;
                 for (long i = 0; i < len; i += buffer.Length)
                 {
-                    using (ICryptoTransform transform = rij.CreateDecryptor())
+                    using (ICryptoTransform transform = aes.CreateDecryptor())
                     using (var cs = new CryptoStream(output, transform, CryptoStreamMode.Write, true))
                     {
                         int bytesRead = input.Read(buffer, 0, buffer.Length);
@@ -101,13 +101,13 @@ namespace RocksmithToTabLib
                         cs.Flush();
                     }
 
-                    for (int j = rij.IV.Length - 1; j >= 0; --j)
+                    for (int j = aes.IV.Length - 1; j >= 0; --j)
                     {
                         iv[j]++;
                         if (iv[j] != 0)
                             break;
                     }
-                    rij.IV = iv;
+                    aes.IV = iv;
                 }
 
                 output.SetLength(input.Length - (iv.Length + 8));
@@ -117,13 +117,14 @@ namespace RocksmithToTabLib
             output.Seek(0, SeekOrigin.Begin);
         }
 
-        private static void InitRijndael(Rijndael rij, byte[] key, CipherMode cipher)
+        private static void InitSymmetric(SymmetricAlgorithm algorithm, byte[] key, CipherMode cipher)
         {
-            rij.Padding = PaddingMode.None;
-            rij.Mode = cipher;
-            rij.BlockSize = 128;
-            rij.IV = new byte[16];
-            rij.Key = key;
+            algorithm.Padding = PaddingMode.None;
+            algorithm.Mode = cipher;
+            algorithm.BlockSize = 128;
+            algorithm.FeedbackSize = 128;
+            algorithm.IV = new byte[16];
+            algorithm.Key = key;
         }
 
         private static void Unzip(Stream input, Stream output, bool rewind)

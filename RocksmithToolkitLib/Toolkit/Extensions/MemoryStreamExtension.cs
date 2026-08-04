@@ -248,7 +248,7 @@ namespace RocksmithToolkitLib.Extensions
         #region Public Additional Helper Methods
 
         /// <summary>
-        /// Returns the entire content of the stream as a byte array. This is not safe because the call to new byte[] may 
+        /// Returns the entire content of the stream as a byte array. This is not safe because the call to new byte[] may
         /// fail if the stream is large enough. Where possible use methods which operate on streams directly instead.
         /// </summary>
         /// <returns>A byte[] containing the current data in the stream</returns>
@@ -257,7 +257,14 @@ namespace RocksmithToolkitLib.Extensions
             long firstposition = Position;
             Position = 0;
             byte[] destination = new byte[Length];
-            Read(destination, 0, (int)Length);
+            int totalRead = 0;
+            while (totalRead < destination.Length)
+            {
+                int bytesRead = Read(destination, totalRead, destination.Length - totalRead);
+                if (bytesRead == 0)
+                    break;
+                totalRead += bytesRead;
+            }
             Position = firstposition;
             return destination;
         }

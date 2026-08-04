@@ -2,10 +2,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Microsoft.Win32;
 using System.Text.RegularExpressions;
 using System.IO;
+using System.Runtime.Versioning;
 
 namespace RocksmithToTabGUI
 {
@@ -14,17 +14,19 @@ namespace RocksmithToTabGUI
         /// <summary>
         /// Retrieves the Steam main installation folder from the registry
         /// </summary>
+        [SupportedOSPlatform("windows")]
         public static string SteamFolder()
         {
-            RegistryKey steamKey = Registry.LocalMachine.OpenSubKey("Software\\Valve\\Steam") 
+            RegistryKey steamKey = Registry.LocalMachine.OpenSubKey("Software\\Valve\\Steam")
                 ?? Registry.LocalMachine.OpenSubKey("Software\\Wow6432Node\\Valve\\Steam");
-            return steamKey.GetValue("InstallPath").ToString();
+            return steamKey?.GetValue("InstallPath")?.ToString();
         }
 
 
         /// <summary>
         /// Retrieves a list of Steam library folders on this computer.
         /// </summary>
+        [SupportedOSPlatform("windows")]
         public static List<string> SteamLibraryFolders()
         {
         	List<string> folders = new List<string>();
@@ -59,10 +61,11 @@ namespace RocksmithToTabGUI
         }
 
 
+        [SupportedOSPlatform("windows")]
         public static string Rocksmith2014FolderFromUbisoftKey()
         {
             RegistryKey ubiKey = Registry.LocalMachine.OpenSubKey(@"Software\Ubisoft\Rocksmith2014") ?? Registry.LocalMachine.OpenSubKey(@"Software\Wow6432Node\Ubisoft\Rocksmith2014");
-            return ubiKey.GetValue("installdir").ToString();
+            return ubiKey?.GetValue("installdir")?.ToString();
         }
 
 
@@ -71,9 +74,7 @@ namespace RocksmithToTabGUI
         /// </summary>
         public static string Rocksmith2014Folder()
         {
-            PlatformID platform = Environment.OSVersion.Platform;
-
-            if (platform == PlatformID.Win32NT)
+            if (OperatingSystem.IsWindows())
             {
                 // on Windows, get a list of the Steam library folders and check each of them
                 // for Rocksmith 2014
@@ -107,11 +108,10 @@ namespace RocksmithToTabGUI
                 }
             }
 
-            else if (platform == PlatformID.MacOSX || platform == PlatformID.Unix)
+            if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
             {
                 // on Mac, Steam normally installs its games in ~/Library/Application Support/Steam
-                // note: check for Unix platform id, too, since apparently OSX is identified as Unix in Mono, too.
-                string homeDir = Environment.GetEnvironmentVariable("HOME");
+                string homeDir = Environment.GetEnvironmentVariable("HOME") ?? string.Empty;
                 string rocksmithPathGuess = Path.Combine(homeDir, "Library", "Application Support", "Steam", "SteamApps", "common", "Rocksmith2014");
                 if (Directory.Exists(rocksmithPathGuess))
                     return rocksmithPathGuess;
@@ -119,12 +119,9 @@ namespace RocksmithToTabGUI
                     return null;  // can we do something more clever here?
             }
 
-            else
-            {
-                Console.WriteLine("Don't recognize this platform...");
-                // platform not supported
-                return null;
-            }
+            Console.WriteLine("Don't recognize this platform...");
+            // platform not supported
+            return null;
         }
     }
 }

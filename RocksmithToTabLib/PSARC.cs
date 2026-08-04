@@ -201,16 +201,16 @@ namespace RocksmithToTabLib
 
         public static void DecryptTOC(Stream input, Stream output, long len)
         {
-            using (var rij = new RijndaelManaged())
+            using (var aes = Aes.Create())
             {
-                rij.Padding = PaddingMode.None;
-                rij.Mode = CipherMode.CFB;
-                rij.BlockSize = 128;
-                rij.FeedbackSize = 128;
-                rij.IV = new byte[16];
-                rij.Key = PsarcKey;
+                aes.Padding = PaddingMode.None;
+                aes.Mode = CipherMode.CFB;
+                aes.BlockSize = 128;
+                aes.FeedbackSize = 128;
+                aes.IV = new byte[16];
+                aes.Key = PsarcKey;
 
-                Crypto(input, output, rij.CreateDecryptor(), len);
+                Crypto(input, output, aes.CreateDecryptor(), len);
             }
         }
 
@@ -296,8 +296,10 @@ namespace RocksmithToTabLib
         }
         public void UpdateNameMD5()
         {
-            MD5CryptoServiceProvider mD5CryptoServiceProvider = new MD5CryptoServiceProvider();
-            this.MD5 = mD5CryptoServiceProvider.ComputeHash(Encoding.ASCII.GetBytes(this.Name));
+            using (var md5 = System.Security.Cryptography.MD5.Create())
+            {
+                this.MD5 = md5.ComputeHash(Encoding.ASCII.GetBytes(this.Name));
+            }
         }
 
 
