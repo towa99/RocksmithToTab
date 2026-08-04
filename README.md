@@ -7,7 +7,7 @@ The repository is now fully migrated to SDK-style .NET projects and targets `net
 ## What This Repository Contains
 
 - `RocksmithToTab`: CLI converter
-- `RocksmithToTabGUI`: Avalonia desktop GUI (Windows/Linux/macOS capable build)
+- `RocksmithToTabGUI`: Avalonia desktop GUI
 - `RocksmithToTabLib`: conversion and archive processing logic
 - `RocksmithToolkitLib`: source-based toolkit compatibility layer used by this solution
 
@@ -16,18 +16,14 @@ The repository is now fully migrated to SDK-style .NET projects and targets `net
 - All projects target `net10.0`
 - Legacy root DLL dependencies have been removed from project `HintPath` references
 - `RocksmithToolkitLib` is built from source inside this repository
-- Linux-targeted builds are validated at project level (`linux-x64`)
 
 ## Screenshots
 
 Main window:
+![GUI](pics/gui1.png)
 
-![GUI](pics/gui.jpg)
-
-Example generated tabs:
-
-![Sample 1](pics/sample1.jpg)
-![Sample 2](pics/sample2.jpg)
+Convertion dialog:
+![GUI](pics/gui2.png)
 
 ## Requirements
 
@@ -36,8 +32,7 @@ Example generated tabs:
 
 Notes:
 
-- The GUI can auto-detect Rocksmith paths on Windows.
-- On Linux/macOS, manual selection of the Rocksmith folder is typically required.
+- If automatic Rocksmith path detection does not work on your system, select the folder manually in the GUI.
 
 ## Build
 
@@ -45,13 +40,6 @@ From repository root:
 
 ```powershell
 dotnet build .\RocksmithToTab.sln
-```
-
-Optional Linux RID checks (project-level):
-
-```powershell
-dotnet build .\RocksmithToTab\RocksmithToTab.csproj -r linux-x64
-dotnet build .\RocksmithToTabGUI\RocksmithToTabGUI.csproj -r linux-x64
 ```
 
 ## Run
